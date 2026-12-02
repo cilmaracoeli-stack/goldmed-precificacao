@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block titulo %}Auditoria{% endblock %}
+{% block corpo %}
+<h1>Trilha de auditoria</h1>
+<form class="acoes" method="get"><label class="sr" for="e">Entidade</label><input type="text" id="e" name="entidade" value="{{ f.get('entidade','') }}" placeholder="Entidade (regra, produtos...)" style="max-width:240px">
+<label class="sr" for="us">Usuário</label><input type="text" id="us" name="usuario" value="{{ f.get('usuario','') }}" placeholder="Usuário" style="max-width:160px"><button type="submit">Filtrar</button></form>
+<div class="tabela"><table><thead><tr><th>Quando</th><th>Usuário</th><th>Entidade</th><th>Ação</th><th>Mudanças</th></tr></thead><tbody>
+{% for h in itens %}<tr><td class="small">{{ h.quando.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ h.usuario }}</td><td>{{ h.entidade }} #{{ h.entidade_id }}</td><td>{{ h.acao }}</td>
+<td class="small">{% if h.antes and h.depois %}{% for k,v in h.depois.items() if h.antes.get(k) != v %}<div><b>{{ k }}</b>: {{ h.antes.get(k) }} → {{ v }}</div>{% endfor %}{% elif h.depois %}criado{% else %}excluído{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">Sem registros.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

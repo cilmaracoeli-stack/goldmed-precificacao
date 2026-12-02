@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titulo %}Formação de preços{% endblock %} · Simulador</title>
+<link rel="stylesheet" href="/static/app.css"></head>
+<body>
+{% if usuario %}
+<header>
+  <a class="marca" href="/">Formação de Preços</a>
+  <nav aria-label="Principal">
+    <a href="/simular">Simular</a>
+    <a href="/simulacoes">Histórico</a>
+    <a href="/impacto">Impacto em lote</a>
+    <details><summary>Regras fiscais</summary><div class="menu">
+      <a href="/regras">Regras tributárias</a><a href="/c/tributos">Tributos e transição</a>
+      <a href="/c/fontes">Fontes legais</a><a href="/c/regimes">Regime tributário por período</a>
+      <a href="/premissas">Premissas pendentes</a></div></details>
+    <details><summary>Cadastros</summary><div class="menu">
+      <a href="/c/produtos">Produtos e serviços</a><a href="/c/custos">Custos de aquisição</a>
+      <a href="/c/fornecedores">Fornecedores</a><a href="/c/perfis">Perfis fiscais de cliente</a>
+      <a href="/c/empresas">Empresas</a><a href="/c/estabelecimentos">Estabelecimentos</a></div></details>
+    <details><summary>Comercial</summary><div class="menu">
+      <a href="/c/politicas">Políticas (markup / margem)</a><a href="/c/segmentos">Segmentos</a>
+      <a href="/c/fretes">Frete por UF</a><a href="/c/capag">Ajuste CAPAG</a><a href="/c/cenarios">Cenários</a>
+      <a href="/c/contratos">Contratos</a><a href="/c/itens_contrato">Itens de contrato</a>
+      <a href="/c/precos_referencia">Preços de referência</a></div></details>
+    <details><summary>Sistema</summary><div class="menu">
+      <a href="/auditoria">Trilha de auditoria</a>{% if pode(usuario.papel,'usuarios') %}<a href="/c/usuarios">Usuários</a>{% endif %}
+      <a href="/ajuda">Como funciona</a></div></details>
+  </nav>
+  <span class="user">{{ usuario.nome }} · {{ PAPEIS[usuario.papel] }} · <a href="/logout">Sair</a></span>
+</header>
+<div class="aviso" role="note">{{ AVISO }}</div>
+{% endif %}
+<main id="conteudo">
+{% if flash %}<div class="msg info" role="status">{{ flash }}</div>{% endif %}
+{% block corpo %}{% endblock %}
+</main>
+<script>
+document.addEventListener('click',e=>{document.querySelectorAll('nav details[open]').forEach(d=>{if(!d.contains(e.target))d.removeAttribute('open')})});
+</script>
+</body></html>

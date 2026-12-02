@@ -1,0 +1,84 @@
+# Simulador de formação de preços
+
+Aplicativo web para simular e administrar a formação de preços de produtos no Brasil, com regras tributárias configuráveis por esfera, jurisdição, período e tipo de operação, incluindo a transição da reforma tributária (CBS/IBS).
+
+> **Todos os resultados são simulações sujeitas à validação de profissionais tributários e contábeis.** Os dados que acompanham o app são de demonstração (produtos, fornecedores e custos fictícios; regras fiscais informadas pela empresa), marcados como exemplo e não validados.
+
+## Como executar
+
+Requisitos: Python 3.11 ou superior.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Abra http://localhost:8000. Na primeira execução o banco SQLite (`precificacao.db`) é criado com dados de demonstração.
+
+Na primeira execução são criados os usuários `admin`, `fiscal`, `comercial` e `consulta`. A senha inicial é a da variável `SENHA_INICIAL` ou, se ela não for definida, uma senha aleatória exibida uma única vez no console. Troque as senhas em *Sistema › Usuários*.
+
+| Login | Papel |
+|---|---|
+| admin | Administrador |
+| fiscal | Cadastra e valida regras tributárias |
+| comercial | Produtos, políticas, cenários e simulações |
+| consulta | Somente leitura |
+
+### Configuração
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./precificacao.db` | Use PostgreSQL em produção (ex.: `postgresql+psycopg://…`) |
+| `SECRET_KEY` | aleatória a cada início | Defina um valor fixo para manter as sessões |
+| `HTTPS_ONLY` | `0` | `1` para cookies só por HTTPS |
+| `CARREGAR_DEMO` | `1` | `0` para iniciar sem dados de demonstração |
+| `SENHA_INICIAL` | aleatória | Senha dos usuários de demonstração criados na primeira execução |
+
+## Como validar
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+Os testes cobrem as fórmulas (margem, markup, multiplicador, ST, IPI na base do ICMS, exclusão do ICMS da base, carga efetiva/crédito presumido, créditos, destaque sem ônus, custo financeiro, inviabilidade, dependência circular), a seleção de regras (vigência, especificidade, prioridade, conflito, tributo exigido, tributo extinto, filtros) e as telas (simulação, comparação, exportação, versionamento, segregação na validação, permissões, auditoria).
+
+Roteiro manual sugerido:
+1. Entre como `comercial`, abra **Simular**, escolha um produto importado, destino SP, perfil "Outras UFs · PJ consumidor final com ICMS/DIFAL", segmento Hospital e marque os quatro cenários. Veja a comparação lado a lado e o cenário 2029 bloqueado por falta de regra.
+2. Abra uma simulação: composição do preço, destacado × efetivo × crédito × devido, sensibilidade, premissas legais com versão e fonte, memória de cálculo. Exporte para Excel.
+3. Entre como `fiscal`, crie uma nova versão de uma regra e tente validá-la (bloqueado: quem cria não valida). Entre como `admin` e valide.
+4. Veja **Regras fiscais › Premissas pendentes** e o **Painel**.
+
+## Funcionalidades
+
+- Cadastros: empresas, regime tributário por período, estabelecimentos (UF, município, regimes especiais), produtos/serviços (NCM, CEST, NBS, cClassTrib, origem, família, enquadramento IBS/CBS), custos por canal (BRL/USD × fator), fornecedores, perfis fiscais de cliente, segmentos, políticas comerciais, frete por UF, ajuste CAPAG, cenários, contratos e preços de referência.
+- Regras tributárias versionadas com fonte legal, dispositivo, vigência, responsável e status (rascunho, pendente, validado, expirado, revogado).
+- Simulador com três métodos (margem sobre preço, markup sobre custo, multiplicador), carga efetiva (crédito presumido), créditos de entrada, ST com MVA, tributos por dentro e por fora, despesas variáveis, custo financeiro, desconto, CAPAG, comparação com preço atual e alerta de contrato.
+- Comparação de até 6 cenários/períodos lado a lado; impacto em lote por produto × UF × perfil × segmento × cenário.
+- Histórico imutável com as premissas e versões usadas; exportação CSV/Excel; memória de cálculo em Excel.
+- Painel de pendências legais, margens abaixo do objetivo e contratos a vencer; trilha de auditoria; controle de acesso por papel.
+
+## Arquitetura
+
+```
+app/
+  domain/        regras de negócio puras (sem banco nem web)
+    pricing.py   motor de cálculo e fórmulas
+    rules.py     seleção de regras por contexto, vigência, prioridade e status
+  services/      orquestração (simulação, carga de demonstração, exportação, auditoria)
+  models.py      modelo de dados (SQLAlchemy)
+  db.py          conexão
+  cadastros.py   definição declarativa dos cadastros (telas genéricas)
+  main.py        rotas web (FastAPI) e controle de acesso
+  templates/     telas (Jinja2, português do Brasil)
+docs/
+  FORMULAS.md                  fórmulas documentadas
+  PREMISSAS_E_LIMITACOES.md    fontes legais, premissas, o que configurar, limitações
+tests/
+```
+
+Escolhas: Python + FastAPI pela clareza das fórmulas e pela facilidade de ler planilhas e relatórios do ERP no futuro; SQLite para rodar com um comando, com troca para PostgreSQL por variável de ambiente; telas renderizadas no servidor, sem etapa de build. O motor de cálculo não conhece banco nem interface, então novas regras ou jurisdições são cadastradas sem alterar o código.
+
+Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/PREMISSAS_E_LIMITACOES.md](docs/PREMISSAS_E_LIMITACOES.md).

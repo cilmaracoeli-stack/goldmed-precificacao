@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block titulo %}Simular preço{% endblock %}
+{% block corpo %}
+<h1>Simular preço</h1>
+{% if erros %}<div class="msg erro" role="alert"><ul class="pend">{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/simular" class="card">
+<fieldset><legend>Operação</legend>
+<div style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+ <div><label for="produto_id">Produto *</label><select id="produto_id" name="produto_id" required>
+  {% for p in produtos %}<option value="{{ p.id }}" {{ 'selected' if v.get('produto_id')|string == p.id|string }}>{{ p.codigo }} – {{ p.descricao }}</option>{% endfor %}</select></div>
+ <div><label for="canal">Canal de aquisição</label><select id="canal" name="canal">{% for k,r in CANAIS.items() %}<option value="{{ k }}" {{ 'selected' if v.get('canal')==k }}>{{ r }}</option>{% endfor %}</select>
+  <div class="ajuda">Usa os custos cadastrados para este canal.</div></div>
+ <div><label for="estabelecimento_id">Estabelecimento faturador *</label><select id="estabelecimento_id" name="estabelecimento_id">{% for e in estabelecimentos %}<option value="{{ e.id }}">{{ e.nome }} ({{ e.uf }})</option>{% endfor %}</select></div>
+ <div><label for="uf_destino">UF de destino *</label><select id="uf_destino" name="uf_destino" required>{% for u in ufs %}<option {{ 'selected' if (v.get('uf_destino') or 'MG')==u }}>{{ u }}</option>{% endfor %}</select>
+  <div class="ajuda">Interestadual não usa as regras internas de MG: são buscadas regras para a UF de destino.</div></div>
+ <div><label for="municipio">Município de destino (IBGE)</label><input type="text" id="municipio" name="municipio" value="{{ v.get('municipio','') }}"><div class="ajuda">Opcional; usado por regras municipais.</div></div>
+ <div><label for="natureza">Natureza da operação</label><select id="natureza" name="natureza">{% for k,r in naturezas %}<option value="{{ k }}" {{ 'selected' if v.get('natureza')==k }}>{{ r }}</option>{% endfor %}</select></div>
+ <div><label for="perfil">Perfil fiscal do cliente *</label><select id="perfil" name="perfil">{% for p in perfis %}<option value="{{ p.codigo }}" {{ 'selected' if v.get('perfil')==p.codigo }}>{{ p.nome }}</option>{% endfor %}</select></div>
+ <div><label for="segmento">Segmento comercial *</label><select id="segmento" name="segmento">{% for s in segmentos %}<option value="{{ s.codigo }}" {{ 'selected' if v.get('segmento')==s.codigo }}>{{ s.nome }}</option>{% endfor %}</select></div>
+ <div><label for="capag">Nota CAPAG (licitação)</label><select id="capag" name="capag"><option value="">—</option>{% for c in capags %}<option value="{{ c.nota }}" {{ 'selected' if v.get('capag')==c.nota }}>{{ c.nota }} (+{{ c.risco_pct|num }}%)</option>{% endfor %}</select></div>
+ <div><label for="preco_atual">Preço atual (R$, sem tributos por fora)</label><input type="text" inputmode="decimal" id="preco_atual" name="preco_atual" value="{{ v.get('preco_atual','') }}"><div class="ajuda">Vazio: usa o preço de referência cadastrado, se houver.</div></div>
+</div></fieldset>
+<fieldset style="margin-top:1rem"><legend>Cenários / períodos (marque 2 ou mais para comparar)</legend><div class="chk">
+{% for c in cenarios %}<label><input type="checkbox" name="cenarios" value="{{ c.id }}" {{ 'checked' if loop.index <= 2 }}> {{ c.nome }} <span class="mut small">({{ c.data_referencia|data }}{% if c.cambio_usd %}, US$ {{ c.cambio_usd|num }}{% endif %})</span></label>{% endfor %}
+</div></fieldset>
+<details style="margin-top:1rem"><summary><b>Ajustes desta simulação (opcional)</b> – sobrepõem a política comercial e as regras</summary>
+<div style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:.6rem">
+{% for nome, rot, tipo in ajustes %}<div><label for="aj_{{ nome }}">{{ rot }}</label>
+{% if nome=='metodo' %}<select id="aj_{{ nome }}" name="metodo"><option value="">(da política)</option>{% for k,r in METODOS.items() %}<option value="{{ k }}">{{ r }}</option>{% endfor %}</select>
+{% else %}<input type="text" inputmode="decimal" id="aj_{{ nome }}" name="{{ nome }}" value="{{ v.get(nome,'') }}">{% endif %}</div>{% endfor %}
+</div>
+<p class="small mut">Alterar alíquota abaixo marca o resultado como preliminar (não é regra validada).</p>
+<div style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+{% for t in tributos %}<div><label for="aliq_{{ t.codigo }}">Alíquota {{ t.codigo }} (%)</label><input type="text" inputmode="decimal" id="aliq_{{ t.codigo }}" name="aliq_{{ t.codigo }}"></div>{% endfor %}
+</div></details>
+<p><label for="observacoes">Observações</label><textarea id="observacoes" name="observacoes">{{ v.get('observacoes','') }}</textarea></p>
+<button type="submit">Calcular e gravar</button>
+</form>
+{% endblock %}

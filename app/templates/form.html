@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block titulo %}{{ titulo }}{% endblock %}
+{% block corpo %}
+<h1>{{ titulo }}</h1>
+{% if ent and ent.ajuda %}<div class="msg info">{{ ent.ajuda }}</div>{% endif %}
+{% if ajuda_regra %}<div class="msg info">Regras são dados versionados: alterar cria nova versão em <b>rascunho</b>; a anterior fica preservada no histórico das simulações. Uma regra só é <b>validada</b> por perfil fiscal diferente de quem a criou, com fonte legal e data de consulta registradas.</div>{% endif %}
+{% if aviso_versao %}<div class="msg atencao">Você está criando uma nova versão. A versão atual deixará de ser usada em novas simulações.</div>{% endif %}
+{% if erros %}<div class="msg erro" role="alert"><b>Corrija:</b><ul class="pend">{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if somente_leitura %}<div class="msg atencao">Somente leitura para o seu perfil.</div>{% endif %}
+<form method="post" action="{{ acao }}" class="card">
+  <div class="campos" style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+  {% for c in campos %}{% include "_campo.html" %}{% endfor %}
+  </div>
+  {% if not somente_leitura %}<div class="acoes"><button type="submit">Salvar</button>
+  <a class="btn sec" href="{{ '/regras' if ajuda_regra else '/c/' ~ ent.chave }}">Voltar</a></div>{% endif %}
+</form>
+{% if obj and ent and ent.excluir and not somente_leitura %}
+<form method="post" action="/c/{{ ent.chave }}/{{ obj.id }}/excluir" onsubmit="return confirm('Excluir este registro?')">
+  <button class="btn perigo" type="submit">Excluir</button></form>
+{% endif %}
+{% if custos is defined %}
+<h2>Custos de aquisição deste produto</h2>
+<div class="acoes"><a class="btn" href="/c/custos/novo?produto_id={{ obj.id }}">Adicionar custo</a></div>
+<div class="tabela"><table><thead><tr><th>Canal</th><th>Descrição</th><th>Categoria</th><th class="n">Valor</th><th>Moeda</th><th class="n">Fator</th><th>Tributo (crédito)</th><th>Origem</th></tr></thead><tbody>
+{% for c in custos %}<tr><td>{{ CANAIS.get(c.canal, c.canal) }}</td><td><a href="/c/custos/{{ c.id }}">{{ c.descricao }}</a></td><td>{{ c.categoria }}</td><td class="n">{{ c.valor|num }}</td><td>{{ c.moeda }}</td><td class="n">{{ c.fator|num }}</td><td>{{ c.tributo }}</td><td class="small">{{ c.origem_dado }}</td></tr>
+{% else %}<tr><td colspan="8" class="mut">Nenhum custo cadastrado: a simulação será bloqueada.</td></tr>{% endfor %}
+</tbody></table></div>
+<p><a class="btn sec" href="/simular?produto_id={{ obj.id }}">Simular este produto</a></p>
+{% endif %}
+{% if historico %}
+<h2>Histórico de alterações</h2>
+<div class="tabela"><table><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Alterações</th></tr></thead><tbody>
+{% for h in historico %}<tr><td>{{ h.quando.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ h.usuario }}</td><td>{{ h.acao }}</td>
+<td class="small">{% if h.antes and h.depois %}{% for k,v in h.depois.items() if h.antes.get(k) != v %}<div><b>{{ k }}</b>: {{ h.antes.get(k) }} → {{ v }}</div>{% endfor %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}

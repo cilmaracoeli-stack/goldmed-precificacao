@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block titulo %}Regra {{ r.chave }}{% endblock %}
+{% block corpo %}
+{% set expirada = r.vigencia_fim and r.vigencia_fim < hoje %}
+<h1>{{ r.descricao or r.chave }} <span class="tag {{ 'expirado' if expirada else r.status }}">{{ 'Expirada' if expirada else STATUS_REGRA[r.status] }}</span> {% if r.exemplo %}<span class="tag exemplo">exemplo</span>{% endif %}</h1>
+<p class="mut">{{ r.chave }} · versão {{ r.versao }}{% if not r.ativa %} · <b>substituída</b> (preservada para o histórico){% endif %} · criada por {{ r.criado_por or '—' }} em {{ r.criado_em.strftime('%d/%m/%Y %H:%M') }}
+{% if r.validado_por %} · validada por {{ r.validado_por }} em {{ r.validado_em.strftime('%d/%m/%Y %H:%M') }}{% endif %}</p>
+{% if r.status != 'validado' %}<div class="msg atencao">Esta regra não está validada: simulações que a usam são apresentadas como <b>preliminares</b>.</div>{% endif %}
+<div class="acoes">
+{% if r.ativa and pode(usuario.papel,'regras') %}<a class="btn" href="/regras/{{ r.id }}/editar">Criar nova versão</a>{% endif %}
+{% if r.ativa %}
+<form method="post" action="/regras/{{ r.id }}/status" class="acoes" style="margin:0">
+ <label class="sr" for="novo_status">Novo status</label>
+ <select id="novo_status" name="status" style="max-width:220px">{% for k,v in STATUS_REGRA.items() %}<option value="{{ k }}" {{ 'selected' if k==r.status }}>{{ v }}</option>{% endfor %}</select>
+ <button type="submit" class="btn sec">Alterar status</button></form>
+{% endif %}
+<a class="btn sec" href="/regras">Voltar</a></div>
+<div class="card"><table><tbody>
+{% for c in campos %}{% set v = r[c.nome] %}<tr><th style="width:30%">{{ c.rotulo }}</th><td>
+{% if c.nome=='fonte_id' %}{% if r.fonte %}<a href="/c/fontes/{{ r.fonte.id }}">{{ r.fonte.titulo }}</a>{% if r.fonte.link %} · <a href="{{ r.fonte.link }}" target="_blank" rel="noopener">link oficial</a>{% endif %} · consulta: {{ r.fonte.data_consulta|data }}{% else %}<span class="tag bloqueante">sem fonte legal</span>{% endif %}
+{% elif c.tipo=='date' %}{{ v|data }}{% elif c.tipo=='number' %}{{ v|num if v is not none else '—' }}{% elif c.tipo=='bool' %}{{ 'Sim' if v else 'Não' }}{% else %}{{ v if v not in (None,'') else '—' }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Versões</h2>
+<ul>{% for v in versoes %}<li><a href="/regras/{{ v.id }}">v{{ v.versao }}</a> – {{ v.aliquota|num }}% · {{ STATUS_REGRA[v.status] }} · {{ v.vigencia_inicio|data }} a {{ v.vigencia_fim|data if v.vigencia_fim else 'indeterminado' }}{% if v.ativa %} <b>(ativa)</b>{% endif %}</li>{% endfor %}</ul>
+<h2>Simulações que usaram esta regra</h2>
+<p>{% for i in usos[:50] %}<a href="/simulacoes/{{ i }}">#{{ i }}</a> {% else %}<span class="mut">Nenhuma.</span>{% endfor %}{% if usos|length > 50 %} … ({{ usos|length }}){% endif %}</p>
+<h2>Trilha de auditoria</h2>
+<div class="tabela"><table><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Regra</th></tr></thead><tbody>
+{% for h in historico %}<tr><td>{{ h.quando.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ h.usuario }}</td><td>{{ h.acao }}</td><td>#{{ h.entidade_id }}</td></tr>{% else %}<tr><td colspan="4" class="mut">Sem registros (carga inicial).</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

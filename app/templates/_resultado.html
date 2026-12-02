@@ -1,0 +1,16 @@
+{# r = resultado, s = simulação #}
+<div class="card">
+<div class="acoes" style="margin:0 0 .5rem"><span class="tag {{ r.status }}">{{ r.status_label }}</span>
+<span class="small mut">{{ s.contexto.cenario.nome }} · ref. {{ s.data_referencia|data }} · regime {{ s.contexto.regime or '—' }}</span></div>
+{% if r.preco_com_desconto %}
+ <div class="mut small">Preço do produto (sem tributos por fora)</div><div class="preco">{{ r.preco_com_desconto|brl }}</div>
+ <div>Total ao cliente: <b>{{ r.preco_total_cliente|brl }}</b>{% if r.tributos_por_fora and r.tributos_por_fora != '0.00' %} <span class="small mut">(inclui {{ r.tributos_por_fora|brl }} por fora)</span>{% endif %}</div>
+ <div>Margem de contribuição: <b>{{ r.margem_valor|brl }}</b> ({{ r.margem_pct|pct }}) · Markup efetivo s/ custo: {{ r.markup_efetivo_pct|pct }}</div>
+ <div>Carga tributária efetiva: {{ r.carga_tributaria_pct|pct }}</div>
+ {% if r.comparacao_preco_atual %}{% set c = r.comparacao_preco_atual %}<div class="msg {{ 'atencao' if c.abaixo_do_objetivo else 'info' }} small">Preço atual {{ c.preco_atual|brl }}: margem {{ c.margem_valor|brl }} ({{ c.margem_pct|pct }}). Simulado vs atual: {{ c.diferenca_preco|brl }} ({{ c.diferenca_pct|pct }}).</div>{% endif %}
+{% else %}
+ <div class="msg erro">Cálculo não concluído. Nenhum preço é apresentado até que as pendências bloqueantes sejam resolvidas.</div>
+{% endif %}
+{% if r.pendencias %}<ul class="pend small">{% for p in r.pendencias %}<li><span class="tag {{ p.severidade }}">{{ 'bloqueia' if p.severidade=='bloqueante' else 'atenção' }}</span> {{ p.mensagem }}</li>{% endfor %}</ul>{% endif %}
+{% for a in r.alertas %}<div class="msg atencao small">{{ a }}</div>{% endfor %}
+</div>

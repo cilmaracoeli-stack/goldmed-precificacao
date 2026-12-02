@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% block titulo %}Simulação #{{ s.id }}{% endblock %}
+{% block corpo %}
+<h1>Simulação #{{ s.id }} – {{ c.produto.codigo }}</h1>
+<p class="mut">{{ c.produto.descricao }} · NCM {{ c.produto.ncm or '—' }} · {{ CANAIS.get(s.canal, s.canal) }} · {{ s.uf_origem }}→{{ s.uf_destino }} ({{ c.operacao }}, {{ s.natureza }}) · {{ c.perfil.nome }} · {{ c.segmento.nome }}{% if c.capag %} · CAPAG {{ c.capag }}{% endif %}<br>
+Gravada em {{ s.criado_em.strftime('%d/%m/%Y %H:%M') }} por {{ s.usuario }}{% if s.lote %} · <a href="/simulacoes/lote/{{ s.lote }}">ver comparação do lote</a>{% endif %}. Histórico imutável.</p>
+<div class="acoes"><a class="btn sec" href="?formato=xlsx">Exportar memória de cálculo (Excel)</a><a class="btn sec" href="/simular?produto_id={{ c.produto.id }}&uf_destino={{ s.uf_destino }}&perfil={{ s.perfil }}&segmento={{ s.segmento }}&canal={{ s.canal }}">Simular novamente</a></div>
+{% include "_resultado.html" %}
+
+<h2>Composição do preço</h2>
+<div class="tabela"><table><thead><tr><th>Parcela</th><th class="n">% do preço</th><th class="n">Valor</th></tr></thead><tbody>
+<tr><td>Custo bruto de aquisição</td><td></td><td class="n">{{ r.custo_bruto|brl }}</td></tr>
+{% for cr in r.creditos %}<tr><td>(−) Crédito {{ cr.tributo }}: {{ cr.descricao }} <span class="small mut">potencial {{ cr.potencial|brl }}{% if not cr.regra %} · sem regra, não considerado{% endif %}</span></td><td></td><td class="n">−{{ cr.considerado|brl }}</td></tr>{% endfor %}
+<tr><th>Custo líquido</th><th></th><th class="n">{{ r.custo_liquido|brl }}</th></tr>
+{% if r.fixas and r.fixas!='0.00' %}<tr><td>Parcelas fixas (frete fixo, outras)</td><td></td><td class="n">{{ r.fixas|brl }}</td></tr>{% endif %}
+{% for t in r.tributos if t.forma=='por_dentro' %}<tr><td>{{ t.tributo }} (por dentro){% if t.efeito!='onera' %} – só destaque{% endif %}{% if t.beneficio!='0.00' and t.efeito=='onera' %} <span class="small mut">destacado {{ t.destacado|brl }}, benefício {{ t.beneficio|brl }}</span>{% endif %}</td><td class="n">{{ t.coeficiente_efetivo_pct|pct(4) }}</td><td class="n">{{ t.onerado|brl }}</td></tr>{% endfor %}
+{% for d in r.despesas_variaveis %}<tr><td>{{ d.nome }}</td><td class="n">{{ d.pct|pct(4) }}</td><td class="n">{{ d.valor|brl }}</td></tr>{% endfor %}
+{% if r.margem_valor %}<tr><td><b>Margem de contribuição</b></td><td class="n">{{ r.margem_pct|pct }}</td><td class="n"><b>{{ r.margem_valor|brl }}</b></td></tr>
+<tr><th>Preço do produto</th><th class="n">100%</th><th class="n">{{ r.preco_com_desconto|brl }}</th></tr>{% endif %}
+{% for t in r.tributos if t.forma!='por_dentro' %}<tr><td>(+) {{ t.tributo }} ({{ t.forma }}){% if t.efeito!='onera' %} – destaque sem ônus{% endif %}</td><td class="n">{{ t.coeficiente_pct|pct(4) }}</td><td class="n">{{ t.destacado|brl }}</td></tr>{% endfor %}
+{% if r.preco_total_cliente %}<tr><th>Total ao cliente</th><th></th><th class="n">{{ r.preco_total_cliente|brl }}</th></tr>{% endif %}
+</tbody></table></div>
+
+<h2>Tributos: destacado, onerado, crédito e devido</h2>
+<div class="tabela"><table><thead><tr><th>Tributo</th><th>Forma / efeito</th><th class="n">Destacado</th><th class="n">Onera o preço</th><th class="n">Benefício</th><th class="n">Crédito considerado</th><th class="n">Devido estimado</th><th>Regra</th><th>Fonte</th></tr></thead><tbody>
+{% for t in r.tributos %}<tr><td>{{ t.tributo }}</td><td class="small">{{ t.forma }} · {{ t.efeito }}</td><td class="n">{{ t.destacado|brl }}</td><td class="n">{{ t.onerado|brl }}</td><td class="n">{{ t.beneficio|brl }}</td><td class="n">{{ t.credito_considerado|brl }}</td><td class="n">{{ t.devido_estimado|brl }}</td>
+<td><a href="/regras/{{ t.regra_id }}">#{{ t.regra_id }} v{{ t.regra_versao }}</a> <span class="tag {{ t.status }}">{{ STATUS_REGRA.get(t.status, t.status) }}</span></td><td class="small">{{ t.fonte }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small mut">"Devido estimado" = valor que onera o preço − crédito da entrada do mesmo tributo, por unidade. A apuração real é feita no período, pelo conjunto das operações.</p>
+
+{% if r.sensibilidade %}<h2>Premissas que mais influenciam o preço</h2>
+<div class="tabela"><table><thead><tr><th>Choque</th><th class="n">Variação do preço</th><th class="n">%</th></tr></thead><tbody>
+{% for x in r.sensibilidade %}<tr><td>{{ x.premissa }}</td><td class="n">{{ x.variacao_preco|brl }}</td><td class="n">{{ x.variacao_pct|pct }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+<h2>Premissas legais e versões usadas</h2>
+<div class="tabela"><table><thead><tr><th>Regra</th><th>Tributo</th><th class="n">Alíquota</th><th class="n">Carga efetiva</th><th>Vigência</th><th>Status na data</th><th>Fonte / dispositivo</th><th>Responsável</th></tr></thead><tbody>
+{% for x in p.regras %}<tr><td><a href="/regras/{{ x.id }}">{{ x.chave or x.id }} v{{ x.versao }}</a>{% if x.exemplo %} <span class="tag exemplo">exemplo</span>{% endif %}</td><td>{{ x.tributo }} ({{ x.tipo }})</td><td class="n">{{ x.aliquota|num }}%</td><td class="n">{{ (x.carga_efetiva|num ~ '%') if x.carga_efetiva else '—' }}</td><td class="small">{{ x.vigencia }}</td>
+<td><span class="tag {{ x.status }}">{{ STATUS_REGRA.get(x.status, x.status) }}</span></td><td class="small">{% if x.fonte_link %}<a href="{{ x.fonte_link }}" target="_blank" rel="noopener">{{ x.fonte }}</a>{% else %}{{ x.fonte }}{% endif %}{% if x.fonte_data_consulta %} · consulta {{ x.fonte_data_consulta|data }}{% endif %}</td><td class="small">{{ x.responsavel }}{% if x.validado_por %} · validado por {{ x.validado_por }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="lado" style="margin-top:1rem">
+<div class="card"><b>Política comercial</b><br>{% if p.politica %}{{ p.politica.nome }} · {{ METODOS.get(p.politica.metodo) }} · fator {{ p.politica.fator|num }} · alvo {{ p.politica.alvo_pct|num }}%{% if p.politica.exemplo %} <span class="tag exemplo">exemplo</span>{% endif %}{% else %}—{% endif %}
+<br><b>Frete</b>: {% if p.frete %}{{ p.frete.uf }} ({{ p.frete.regiao }}) {{ p.frete.frete_pct|num }}%{% else %}não configurado{% endif %}
+{% if p.capag %}<br><b>CAPAG</b> {{ p.capag.nota }}: +{{ p.capag.risco_pct|num }}%{% endif %}
+<br><b>Câmbio</b>: {{ c.cenario.cambio_usd or '—' }} · <b>Ajuste de custo do cenário</b>: {{ c.cenario.ajuste_custo_pct }}%</div>
+<div class="card"><b>Custos usados</b><ul class="pend small">{% for x in p.custos %}<li>{{ x.descricao }}: {{ x.valor_origem }} {{ x.moeda }} × {{ x.fator }} = {{ x.valor_brl|brl }}{% if x.tributo %} (tributo {{ x.tributo }}){% endif %}{% if x.origem_dado %} – {{ x.origem_dado }}{% endif %}</li>{% else %}<li>Nenhum</li>{% endfor %}</ul></div>
+</div>
+<h2>Parâmetros aplicados</h2>
+<p class="small">{% for k,v in s.parametros.items() if v not in (None,'0','None') %}{{ k }} = {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+<h2>Memória de cálculo</h2>
+<div class="memoria">{% for x in r.memoria %}{{ loop.index }}. {{ x }}
+{% endfor %}</div>
+{% if s.observacoes %}<h2>Observações</h2><p>{{ s.observacoes }}</p>{% endif %}
+{% endblock %}

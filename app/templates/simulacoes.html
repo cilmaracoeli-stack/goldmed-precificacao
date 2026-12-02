@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block titulo %}Histórico de simulações{% endblock %}
+{% block corpo %}
+<h1>Histórico de simulações</h1>
+<form class="acoes" method="get">
+ <label class="sr" for="fp">Produto</label><select id="fp" name="produto_id" style="max-width:240px"><option value="">Produto: todos</option>{% for p in produtos %}<option value="{{ p.id }}" {{ 'selected' if f.get('produto_id')==p.id|string }}>{{ p.codigo }}</option>{% endfor %}</select>
+ <label class="sr" for="fc">Cenário</label><select id="fc" name="cenario_id" style="max-width:220px"><option value="">Cenário: todos</option>{% for c in cenarios %}<option value="{{ c.id }}" {{ 'selected' if f.get('cenario_id')==c.id|string }}>{{ c.nome }}</option>{% endfor %}</select>
+ <label class="sr" for="fu">UF</label><select id="fu" name="uf_destino" style="max-width:110px"><option value="">UF</option>{% for u in ufs %}<option {{ 'selected' if f.get('uf_destino')==u }}>{{ u }}</option>{% endfor %}</select>
+ <label class="sr" for="fpe">Perfil</label><select id="fpe" name="perfil" style="max-width:200px"><option value="">Perfil: todos</option>{% for p in perfis %}<option value="{{ p.codigo }}" {{ 'selected' if f.get('perfil')==p.codigo }}>{{ p.codigo }}</option>{% endfor %}</select>
+ <label class="sr" for="fs">Segmento</label><select id="fs" name="segmento" style="max-width:180px"><option value="">Segmento: todos</option>{% for s in segmentos %}<option value="{{ s.codigo }}" {{ 'selected' if f.get('segmento')==s.codigo }}>{{ s.nome }}</option>{% endfor %}</select>
+ <label class="sr" for="fst">Status</label><select id="fst" name="status" style="max-width:180px"><option value="">Status: todos</option>{% for k,v in STATUS_LABEL.items() %}<option value="{{ k }}" {{ 'selected' if f.get('status')==k }}>{{ v }}</option>{% endfor %}</select>
+ {% if f.get('lote') %}<input type="hidden" name="lote" value="{{ f.get('lote') }}"><span class="tag">lote {{ f.get('lote') }}</span>{% endif %}
+ <button type="submit">Filtrar</button>
+ <a class="btn sec" href="?{{ request.query_params }}&formato=csv">CSV</a><a class="btn sec" href="?{{ request.query_params }}&formato=xlsx">Excel</a>
+</form>
+{% include "_tabela_sims.html" %}
+<p class="small mut">{{ itens|length }} simulação(ões) (máx. 500 por consulta).</p>
+{% endblock %}
