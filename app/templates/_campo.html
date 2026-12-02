@@ -1,0 +1,22 @@
+{% set v = valores.get(c.nome) %}
+<div class="{{ 'full' if c.tipo=='textarea' else '' }}">
+{% if c.tipo == 'bool' %}
+  <label><input type="checkbox" name="{{ c.nome }}" {{ 'checked' if v in (True,'on','true','1') }} {{ 'disabled' if somente_leitura }}> {{ c.rotulo }}</label>
+{% else %}
+  <label for="f_{{ c.nome }}">{{ c.rotulo }}{% if c.obrigatorio %} <span aria-hidden="true">*</span>{% endif %}</label>
+  {% if c.tipo in ('select','select_int') %}
+    <select id="f_{{ c.nome }}" name="{{ c.nome }}" {{ 'required' if c.obrigatorio }} {{ 'disabled' if somente_leitura }} aria-describedby="a_{{ c.nome }}">
+      {% if not c.obrigatorio and not (opcoes[c.nome] and opcoes[c.nome][0][0]=='') %}<option value="">—</option>{% endif %}
+      {% for val, rot in opcoes[c.nome] %}<option value="{{ val }}" {{ 'selected' if v is not none and val|string == v|string }}>{{ rot }}</option>{% endfor %}
+    </select>
+  {% elif c.tipo == 'textarea' %}
+    <textarea id="f_{{ c.nome }}" name="{{ c.nome }}" {{ 'readonly' if somente_leitura }} aria-describedby="a_{{ c.nome }}">{{ v or '' }}</textarea>
+  {% elif c.tipo == 'password' %}
+    <input type="password" id="f_{{ c.nome }}" name="{{ c.nome }}" autocomplete="new-password" aria-describedby="a_{{ c.nome }}">
+  {% else %}
+    <input type="{{ 'date' if c.tipo=='date' else 'text' }}" {% if c.tipo in ('number','int') %}inputmode="decimal"{% endif %} id="f_{{ c.nome }}" name="{{ c.nome }}"
+      value="{% if v is none %}{% elif c.tipo=='number' %}{{ v|num }}{% else %}{{ v }}{% endif %}" {{ 'required' if c.obrigatorio }} {{ 'readonly' if somente_leitura }} aria-describedby="a_{{ c.nome }}">
+  {% endif %}
+{% endif %}
+{% if c.ajuda %}<div class="ajuda" id="a_{{ c.nome }}">{{ c.ajuda }}</div>{% endif %}
+</div>

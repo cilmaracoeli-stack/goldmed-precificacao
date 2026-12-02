@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block titulo %}Premissas pendentes{% endblock %}
+{% block corpo %}
+<h1>Premissas para revisão fiscal, contábil e financeira</h1>
+<div class="acoes"><a class="btn sec" href="/regras?formato=xlsx">Exportar todas as regras (Excel)</a><a class="btn sec" href="/c/fontes?formato=xlsx">Exportar fontes legais</a></div>
+<h2>Regras com pendência ({{ pend|length }})</h2>
+<div class="tabela"><table><thead><tr><th>Regra</th><th>Tributo</th><th>Jurisdição</th><th class="n">Alíquota</th><th>Vigência</th><th>Status</th><th>Motivos</th><th>Responsável</th></tr></thead><tbody>
+{% for i in pend %}{% set r = i.regra %}<tr><td><a href="/regras/{{ r.id }}">{{ r.descricao or r.chave }}</a></td><td>{{ r.tributo }}</td><td>{{ r.jurisdicao }}</td><td class="n">{{ r.aliquota|num }}%</td>
+<td class="small">{{ r.vigencia_inicio|data }} a {{ r.vigencia_fim|data if r.vigencia_fim else 'indeterminado' }}</td><td><span class="tag {{ r.status }}">{{ STATUS_REGRA[r.status] }}</span></td><td class="small">{{ i.motivos|join(' · ') }}</td><td class="small">{{ r.responsavel }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Produtos com enquadramento da reforma não validado ({{ produtos|length }})</h2>
+<div class="tabela"><table><thead><tr><th>Produto</th><th>NCM</th><th>Enquadramento</th><th>Observação</th></tr></thead><tbody>
+{% for p in produtos %}<tr><td><a href="/c/produtos/{{ p.id }}">{{ p.codigo }}</a> {{ p.descricao }}</td><td>{{ p.ncm or 'não informado' }}</td><td>{{ p.classe_reforma or '—' }}</td><td class="small">{{ p.classe_reforma_obs }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Fontes legais cadastradas</h2>
+<div class="tabela"><table><thead><tr><th>Fonte</th><th>Esfera / jurisdição</th><th>Consulta</th><th>Observações</th></tr></thead><tbody>
+{% for f in fontes %}<tr><td>{% if f.link %}<a href="{{ f.link }}" target="_blank" rel="noopener">{{ f.titulo }}</a>{% else %}{{ f.titulo }}{% endif %}</td><td>{{ f.esfera }} · {{ f.jurisdicao }}</td><td>{{ f.data_consulta|data }}</td><td class="small">{{ f.observacoes }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

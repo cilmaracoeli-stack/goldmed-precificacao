@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block titulo %}{{ ent.titulo }}{% endblock %}
+{% block corpo %}
+<h1>{{ ent.titulo }}</h1>
+{% if ent.ajuda %}<div class="msg info">{{ ent.ajuda }}</div>{% endif %}
+<form class="acoes" method="get" role="search">
+  <label for="q" class="sr">Filtrar</label><input type="text" id="q" name="q" value="{{ q }}" placeholder="Filtrar por qualquer coluna" style="max-width:320px">
+  <button type="submit">Filtrar</button>
+  <a class="btn sec" href="?q={{ q }}&formato=csv">Exportar CSV</a><a class="btn sec" href="?q={{ q }}&formato=xlsx">Exportar Excel</a>
+  {% if pode(usuario.papel, ent.area) %}<a class="btn" href="/c/{{ ent.chave }}/novo">Novo</a>{% endif %}
+</form>
+<div class="tabela"><table><thead><tr><th>ID</th>{% for c in ent.colunas %}<th>{{ c.rotulo }}</th>{% endfor %}</tr></thead><tbody>
+{% for ln in linhas %}<tr><td><a href="/c/{{ ent.chave }}/{{ ln.id }}">#{{ ln.id }}</a></td>
+{% for c in ent.colunas %}{% set v = ln[c.nome] %}<td class="{{ 'n' if c.tipo=='number' }}">
+{% if c.tipo=='bool' %}{% if c.nome=='exemplo' and v %}<span class="tag exemplo">exemplo</span>{% else %}{{ 'Sim' if v else 'Não' }}{% endif %}
+{% elif c.tipo=='date' %}{{ v|data }}{% elif c.tipo=='number' %}{{ v|num }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="20" class="mut">Nenhum registro.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small mut">{{ linhas|length }} registro(s).</p>
+{% endblock %}

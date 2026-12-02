@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block titulo %}Impacto em lote{% endblock %}
+{% block corpo %}
+<h1>Impacto por produto, UF, perfil e cenário</h1>
+<p class="mut">Roda o simulador para todas as combinações escolhidas e grava o resultado como um lote, filtrável e exportável no histórico.</p>
+{% if erros %}<div class="msg erro" role="alert">{{ erros|join(' ') }}</div>{% endif %}
+<form method="post" action="/impacto" class="card">
+<input type="hidden" name="estabelecimento_id" value="{{ estabelecimentos[0].id if estabelecimentos }}">
+<fieldset><legend>Cenários</legend><div class="chk">{% for c in cenarios %}<label><input type="checkbox" name="cenarios" value="{{ c.id }}" {{ 'checked' if loop.index<=2 }}> {{ c.nome }}</label>{% endfor %}</div></fieldset>
+<fieldset><legend>Produtos (nenhum marcado = todos os ativos)</legend><div class="chk">{% for p in produtos %}<label><input type="checkbox" name="produtos" value="{{ p.id }}"> {{ p.codigo }}</label>{% endfor %}</div></fieldset>
+<fieldset><legend>UFs de destino</legend><div class="chk">{% for u in ufs %}<label><input type="checkbox" name="ufs" value="{{ u }}" {{ 'checked' if u in ['MG','SP','BA','RS'] }}> {{ u }}</label>{% endfor %}</div></fieldset>
+<fieldset><legend>Perfil fiscal × segmento</legend><div class="chk">
+{% for p in perfis %}{% for s in segmentos %}<label><input type="checkbox" name="combos" value="{{ p.codigo }}|{{ s.codigo }}" {{ 'checked' if (p.codigo,s.codigo) in [('MG_PJ_REVENDA','DISTRIBUIDOR'),('UF_PJ_REVENDA','DISTRIBUIDOR'),('MG_PJ_CF_ICMS','HOSPITAL'),('UF_PJ_CF_DIFAL','HOSPITAL'),('MG_PJ_CF_ICMS','CLINICA_HOMECARE')] }}> {{ p.codigo }} · {{ s.codigo }}</label>{% endfor %}{% endfor %}
+</div><p class="small mut">Perfis "MG" só rodam para destino MG; perfis "Outras UFs" só para destinos fora de MG.</p></fieldset>
+<p><label for="capag">CAPAG para segmentos de licitação</label><select id="capag" name="capag" style="max-width:200px"><option value="">—</option>{% for c in capags %}<option>{{ c.nota }}</option>{% endfor %}</select></p>
+<button type="submit">Rodar e gravar</button>
+</form>
+{% endblock %}

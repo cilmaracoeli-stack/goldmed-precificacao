@@ -1,0 +1,8 @@
+<div class="tabela"><table><thead><tr><th>#</th><th>Data</th><th>Produto</th><th>Cenário</th><th>Canal</th><th>Operação</th><th>Perfil / segmento</th><th>Status</th><th class="n">Preço produto</th><th class="n">Total cliente</th><th class="n">Margem</th><th class="n">Carga trib.</th></tr></thead><tbody>
+{% for s in (itens if itens is defined else recentes) %}<tr>
+<td><a href="/simulacoes/{{ s.id }}">#{{ s.id }}</a></td><td class="small">{{ s.criado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+<td>{{ s.produto.codigo }}</td><td class="small">{{ s.cenario.nome if s.cenario }}</td><td class="small">{{ CANAIS.get(s.canal, s.canal) }}</td>
+<td>{{ s.uf_origem }}→{{ s.uf_destino }} <span class="small mut">{{ s.natureza }}</span></td><td class="small">{{ s.perfil }}<br>{{ s.segmento }}</td>
+<td><span class="tag {{ s.status }}">{{ s.status }}</span></td>
+<td class="n">{{ s.preco_produto|brl }}</td><td class="n">{{ s.preco_total|brl }}</td><td class="n">{{ s.margem_pct|pct }}</td><td class="n">{{ s.carga_pct|pct }}</td></tr>
+{% else %}<tr><td colspan="12" class="mut">Nenhuma simulação.</td></tr>{% endfor %}</tbody></table></div>

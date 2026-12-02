@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block titulo %}Comparação de cenários{% endblock %}
+{% block corpo %}
+<h1>Comparação de cenários</h1>
+<p class="mut">{{ itens[0].produto.codigo }} – {{ itens[0].produto.descricao }} · {{ itens[0].uf_origem }}→{{ itens[0].uf_destino }} · {{ itens[0].perfil }} · {{ itens[0].segmento }}</p>
+<div class="acoes"><a class="btn sec" href="/simulacoes?lote={{ lote }}&formato=xlsx">Exportar Excel</a><a class="btn sec" href="/simulacoes?lote={{ lote }}&formato=csv">Exportar CSV</a></div>
+<div class="tabela"><table><thead><tr><th>Item</th>{% for s in itens %}<th class="n"><a href="/simulacoes/{{ s.id }}">#{{ s.id }}</a><br>{{ s.cenario.nome if s.cenario }}<br><span class="tag {{ s.status }}">{{ s.status }}</span></th>{% endfor %}</tr></thead><tbody>
+{% set linhas = [('Data de referência', 'ref'), ('Regime', 'regime'), ('Custo bruto','custo_bruto'), ('Custo líquido','custo_liquido'), ('Preço do produto','preco_com_desconto'), ('Tributos por fora','tributos_por_fora'), ('Total ao cliente','preco_total_cliente'), ('Margem de contribuição','margem_valor'), ('Margem %','margem_pct'), ('Carga tributária %','carga_tributaria_pct')] %}
+{% for rot, k in linhas %}<tr><th>{{ rot }}</th>{% for s in itens %}<td class="n">
+{% if k=='ref' %}{{ s.data_referencia|data }}{% elif k=='regime' %}{{ s.contexto.regime }}{% elif k.endswith('pct') %}{{ s.resultado[k]|pct }}{% else %}{{ s.resultado[k]|brl }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+{% set trib = [] %}{% for s in itens %}{% for t in s.resultado.tributos %}{% if t.tributo not in trib %}{% set _ = trib.append(t.tributo) %}{% endif %}{% endfor %}{% endfor %}
+{% for tb in trib %}<tr><td>{{ tb }} (onera / destacado)</td>{% for s in itens %}{% set ts = s.resultado.tributos|selectattr('tributo','equalto',tb)|list %}<td class="n">{% if ts %}{{ ts[0].onerado|brl }} / {{ ts[0].destacado|brl }}{% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
+<tr><td>Pendências</td>{% for s in itens %}<td class="small">{% for p in s.resultado.pendencias %}<div><span class="tag {{ p.severidade }}">{{ 'bloqueia' if p.severidade=='bloqueante' else 'atenção' }}</span> {{ p.mensagem }}</div>{% endfor %}</td>{% endfor %}</tr>
+</tbody></table></div>
+{% set base = itens[0].resultado.preco_com_desconto %}
+{% if base and itens|length > 1 %}<h2>Variação em relação ao primeiro cenário</h2><ul>
+{% for s in itens[1:] %}<li>{{ s.cenario.nome }}: {% if s.resultado.preco_com_desconto %}{{ ((s.resultado.preco_com_desconto|float / base|float - 1) * 100)|round(2) }}% no preço do produto; total ao cliente {{ s.resultado.preco_total_cliente|brl }}{% else %}não calculado (pendências bloqueantes){% endif %}</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

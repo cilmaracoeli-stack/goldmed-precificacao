@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block titulo %}Painel{% endblock %}
+{% block corpo %}
+<h1>Painel</h1>
+<div class="grid">
+ <div class="card"><div class="mut">Produtos</div><div class="kpi">{{ n_produtos }}</div><a href="/c/produtos">ver cadastro</a></div>
+ <div class="card"><div class="mut">Simulações gravadas</div><div class="kpi">{{ n_sims }}</div><a href="/simulacoes">histórico</a></div>
+ <div class="card"><div class="mut">Regras ativas por status</div>
+  {% for st, rot in STATUS_REGRA.items() %}{% if por_status.get(st) %}<div><span class="tag {{ st }}">{{ rot }}</span> {{ por_status[st] }}</div>{% endif %}{% endfor %}
+  <a href="/regras">ver regras</a></div>
+ <div class="card"><div class="mut">Premissas legais com pendência</div><div class="kpi">{{ total_pend }}</div><a href="/premissas">revisar</a></div>
+</div>
+<div class="acoes"><a class="btn" href="/simular">Nova simulação</a><a class="btn sec" href="/impacto">Impacto por UF / perfil</a></div>
+
+<h2>Premissas legais que precisam de atenção</h2>
+<div class="tabela"><table><thead><tr><th>Regra</th><th>Tributo</th><th>Jurisdição</th><th>Status</th><th>Motivos</th></tr></thead><tbody>
+{% for i in pend %}<tr><td><a href="/regras/{{ i.regra.id }}">{{ i.regra.descricao or i.regra.chave }}</a></td><td>{{ i.regra.tributo }}</td><td>{{ i.regra.jurisdicao }}</td>
+<td><span class="tag {{ i.regra.status }}">{{ STATUS_REGRA[i.regra.status] }}</span></td><td class="small">{{ i.motivos|join(' · ') }}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">Nenhuma.</td></tr>{% endfor %}</tbody></table></div>
+
+<h2>Margem abaixo do objetivo (última simulação de cada combinação)</h2>
+<div class="tabela"><table><thead><tr><th>Simulação</th><th>Produto</th><th>Cenário</th><th>Destino / segmento</th><th class="n">Margem</th><th>Alerta</th></tr></thead><tbody>
+{% for a in abaixo %}<tr><td><a href="/simulacoes/{{ a.sim.id }}">#{{ a.sim.id }}</a></td><td>{{ a.sim.produto.codigo }}</td><td>{{ a.sim.cenario.nome if a.sim.cenario }}</td>
+<td>{{ a.sim.uf_destino }} · {{ a.sim.segmento }}</td><td class="n">{{ a.sim.margem_pct|pct }}</td><td class="small">{{ a.msgs|join(' · ') }}</td></tr>
+{% else %}<tr><td colspan="6" class="mut">Nenhum produto abaixo do objetivo nas simulações recentes.</td></tr>{% endfor %}</tbody></table></div>
+
+{% if contratos %}<h2>Contratos vencendo em 90 dias</h2><ul>{% for c in contratos %}<li><a href="/c/contratos/{{ c.id }}">{{ c.numero }} – {{ c.cliente }}</a> ({{ c.vigencia_fim|data }})</li>{% endfor %}</ul>{% endif %}
+
+<h2>Simulações recentes</h2>
+{% include "_tabela_sims.html" %}
+{% endblock %}

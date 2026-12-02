@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block titulo %}Entrar{% endblock %}
+{% block corpo %}
+<div class="card" style="max-width:420px;margin:3rem auto">
+<h1>Simulador de formação de preços</h1>
+{% if erro %}<div class="msg erro" role="alert">{{ erro }}</div>{% endif %}
+<form method="post" action="/login">
+ <p><label for="login">Login</label><input type="text" id="login" name="login" autocomplete="username" required autofocus></p>
+ <p><label for="senha">Senha</label><input type="password" id="senha" name="senha" autocomplete="current-password" required></p>
+ <button type="submit">Entrar</button>
+</form>
+<p class="small mut">{{ AVISO }}</p>
+</div>
+{% endblock %}

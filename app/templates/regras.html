@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block titulo %}Regras tributárias{% endblock %}
+{% block corpo %}
+<h1>Regras tributárias</h1>
+<div class="msg info">Cada regra vale para uma esfera, jurisdição e período, com filtros (regime, UF, operação, natureza, perfil, NCM, CEST, origem, canal, regime especial). Nenhuma alíquota está fixa no código.</div>
+<form class="acoes" method="get">
+ <label class="sr" for="tributo">Tributo</label><select id="tributo" name="tributo" style="max-width:170px"><option value="">Tributo: todos</option>{% for t in tributos %}<option {{ 'selected' if f.get('tributo')==t }}>{{ t }}</option>{% endfor %}</select>
+ <label class="sr" for="esfera">Esfera</label><select id="esfera" name="esfera" style="max-width:160px"><option value="">Esfera: todas</option>{% for e in ['federal','estadual','municipal'] %}<option {{ 'selected' if f.get('esfera')==e }}>{{ e }}</option>{% endfor %}</select>
+ <label class="sr" for="jur">Jurisdição</label><input id="jur" type="text" name="jurisdicao" value="{{ f.get('jurisdicao','') }}" placeholder="Jurisdição (BR, MG...)" style="max-width:170px">
+ <label class="sr" for="st">Status</label><select id="st" name="status" style="max-width:200px"><option value="">Status: todos</option>{% for k,v in STATUS_REGRA.items() %}<option value="{{ k }}" {{ 'selected' if f.get('status')==k }}>{{ v }}</option>{% endfor %}</select>
+ <label><input type="checkbox" name="todas" value="1" {{ 'checked' if f.get('todas') }}> incluir versões antigas</label>
+ <button type="submit">Filtrar</button>
+ <a class="btn sec" href="?{{ request.query_params }}&formato=csv">CSV</a><a class="btn sec" href="?{{ request.query_params }}&formato=xlsx">Excel</a>
+ {% if pode(usuario.papel,'regras') %}<a class="btn" href="/regras/nova">Nova regra</a>{% endif %}
+</form>
+<div class="tabela"><table><thead><tr><th>Regra</th><th>Tributo</th><th>Tipo / forma</th><th>Jurisdição</th><th class="n">Alíquota</th><th class="n">Carga efetiva</th><th>Filtros</th><th>Vigência</th><th>Status</th><th>Fonte</th></tr></thead><tbody>
+{% for r in itens %}{% set expirada = r.vigencia_fim and r.vigencia_fim < hoje %}<tr>
+<td><a href="/regras/{{ r.id }}">{{ r.descricao or r.chave }}</a><div class="small mut">{{ r.chave }} v{{ r.versao }}{% if not r.ativa %} (substituída){% endif %}</div>{% if r.exemplo %}<span class="tag exemplo">exemplo</span>{% endif %}</td>
+<td>{{ r.tributo }}</td><td class="small">{{ r.tipo }} · {{ r.forma }}{% if r.efeito!='onera' %} · sem ônus{% endif %}</td><td>{{ r.esfera }} · {{ r.jurisdicao }}</td>
+<td class="n">{{ r.aliquota|num }}%</td><td class="n">{{ (r.carga_efetiva|num ~ '%') if r.carga_efetiva is not none else '—' }}</td>
+<td class="small">{% for k in ['regime','uf_origem','uf_destino','operacao','natureza','perfis','adquirente','ncm_prefixos','cest_prefixos','classe_reforma','origem_produto','canal','regime_especial'] %}{% if r[k] %}<div>{{ k }}: {{ r[k] }}</div>{% endif %}{% endfor %}{% if r.prioridade %}<div>prioridade: {{ r.prioridade }}</div>{% endif %}</td>
+<td class="small">{{ r.vigencia_inicio|data }} a {{ r.vigencia_fim|data if r.vigencia_fim else 'indeterminado' }}</td>
+<td><span class="tag {{ 'expirado' if expirada else r.status }}">{{ 'Expirada' if expirada else STATUS_REGRA[r.status] }}</span></td>
+<td class="small">{% if r.fonte %}{% if r.fonte.link %}<a href="{{ r.fonte.link }}" target="_blank" rel="noopener">{{ r.fonte.titulo }}</a>{% else %}{{ r.fonte.titulo }}{% endif %}{% else %}<span class="tag bloqueante">sem fonte</span>{% endif %}{% if r.dispositivo %}<div>{{ r.dispositivo }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="10" class="mut">Nenhuma regra.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
