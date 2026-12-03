@@ -60,6 +60,32 @@ Roteiro manual sugerido:
 - Histórico imutável com as premissas e versões usadas; exportação CSV/Excel; memória de cálculo em Excel.
 - Painel de pendências legais, margens abaixo do objetivo e contratos a vencer; trilha de auditoria; controle de acesso por papel.
 
+## Carregar os dados reais da empresa
+
+Os dados reais **não ficam no repositório**: são importados para o banco do app.
+
+1. Menu **Dados reais → Importar notas e tabela de preço** (perfis admin, fiscal e comercial).
+2. **Tabela de preço dinâmica (.xlsx)**: cria/atualiza os produtos, grava o custo FOB em US$ com o fator de
+   custo Brasil (padrão 1,56, a regra da empresa; opcionalmente o DI de cada bloco da planilha) e grava os preços
+   praticados (distribuidor, cirúrgica, hospital, clínica/home care) como preços de referência.
+3. **Relatório analítico de NF-e do FLUXIS (`nfeAnaliticoPorPeriodo.xls`)**, de entrada e de saída. Os itens ficam
+   em **Itens de NF-e importados**; produtos e fornecedores de compras para revenda e vendas de mercadoria são
+   criados e ligados à tabela pelo código do fabricante. Reimportar não duplica linhas.
+4. Opcional: **Custos nacionais pela última compra** grava, para produtos de fornecedor nacional, preço sem ICMS,
+   ICMS destacado (crédito potencial), ICMS-ST, IPI e frete por unidade, citando a NF-e de origem.
+5. **Resumo por produto** compara compra x venda (preço médio, faturamento, FOB × fator).
+6. Admin pode remover os produtos fictícios da demonstração.
+
+Também pela linha de comando:
+
+```bash
+python -m app.importar tabela "Tabela de preço Dinâmica - 2025.xlsx"          # fator 1,56
+python -m app.importar notas nfeAnaliticoPorPeriodo.xls --custos-nacionais
+python -m app.importar notas "nfeAnaliticoPorPeriodo(1).xls"
+```
+
+Bancos criados por versões anteriores recebem as colunas novas automaticamente na inicialização.
+
 ## Arquitetura
 
 ```

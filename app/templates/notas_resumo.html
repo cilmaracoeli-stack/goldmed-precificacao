@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block titulo %}Resumo por produto{% endblock %}
+{% block corpo %}
+<h1>Resumo por produto: compra x venda</h1>
+<p class="mut">Calculado a partir das NF-e importadas (compras para revenda e vendas de mercadoria). Preços médios sem IPI/ST e já líquidos de desconto. Para importados, o custo usado na simulação continua sendo FOB × câmbio × fator.</p>
+<form class="acoes" method="get"><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ desde }}" style="max-width:180px"><button type="submit">Aplicar</button>
+<a class="btn sec" href="?desde={{ desde }}&formato=xlsx">Exportar Excel</a></form>
+<div class="tabela"><table><thead><tr><th>Produto</th><th>Origem</th><th class="n">Qtd. comprada</th><th class="n">Preço médio compra</th><th class="n">FOB US$ × fator</th><th class="n">Custo nacional (última nota)</th><th class="n">Qtd. vendida</th><th class="n">Faturamento</th><th class="n">Preço médio venda</th><th>Última venda</th><th></th></tr></thead><tbody>
+{% for r in linhas %}{% set p = r.produto %}<tr><td class="small"><a href="/c/produtos/{{ p.id }}">{{ p.codigo }}</a> {{ p.descricao }}</td><td>{{ p.origem_produto }}</td>
+<td class="n">{{ r.qtd_compra|num }}</td><td class="n">{{ r.preco_medio_compra|brl if r.preco_medio_compra is not none else '—' }}</td>
+<td class="n">{% if r.fob is not none %}{{ r.fob|num }} × {{ r.fator|num }}{% else %}—{% endif %}</td><td class="n">{{ r.custo_nacional|brl if r.custo_nacional else '—' }}</td>
+<td class="n">{{ r.qtd_venda|num }}</td><td class="n">{{ r.faturamento|brl }}</td><td class="n">{{ r.preco_medio_venda|brl if r.preco_medio_venda is not none else '—' }}</td>
+<td>{{ r.ultima_venda.data_emissao|data if r.ultima_venda else '—' }}</td><td><a class="small" href="/notas?produto={{ p.id }}">notas</a> · <a class="small" href="/simular?produto_id={{ p.id }}">simular</a></td></tr>
+{% else %}<tr><td colspan="11" class="mut">Nenhuma nota importada.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

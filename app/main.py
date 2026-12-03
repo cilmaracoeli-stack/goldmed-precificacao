@@ -25,6 +25,7 @@ from .db import SessionLocal, get_db, init_db
 from .domain.pricing import METODOS, STATUS_LABEL
 from .domain.rules import STATUS_REGRA
 from .services import exportar
+from .services import importar as imp
 from .services import simulacao as sim
 from .services.auditoria import registrar, snapshot
 
@@ -799,6 +800,154 @@ def auditoria(request: Request, entidade: str = "", usuario: str = "", db: Sessi
     if usuario:
         st = st.where(m.Auditoria.usuario == usuario)
     return render(request, "auditoria.html", u, itens=db.scalars(st.limit(500)).all(), f=dict(request.query_params))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Importação de dados reais (NF-e do ERP e tabela de preço)
+# ---------------------------------------------------------------------------------------------------------------
+async def _arquivo_temporario(upload) -> tuple[str, str]:
+    import shutil
+    import tempfile
+    if not upload or not getattr(upload, "filename", ""):
+        raise ValueError("Selecione um arquivo.")
+    sufixo = Path(upload.filename).suffix.lower()[:6]
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=sufixo)
+    with tmp:
+        shutil.copyfileobj(upload.file, tmp)
+    return tmp.name, Path(upload.filename).name
+
+
+def _tab(cab: list[str], linhas: list[list]):
+    cols = [(f"c{i}", rot) for i, rot in enumerate(cab)]
+    return cols, [{f"c{i}": v for i, v in enumerate(ln)} for ln in linhas]
+
+
+def _contagens_importacao(db):
+    return {"notas_entrada": db.scalar(select(func.count(m.NotaItem.id)).where(m.NotaItem.tipo == "entrada")),
+            "notas_saida": db.scalar(select(func.count(m.NotaItem.id)).where(m.NotaItem.tipo == "saida")),
+            "produtos": db.scalar(select(func.count(m.Produto.id))),
+            "produtos_exemplo": db.scalar(select(func.count(m.Produto.id)).where(m.Produto.exemplo.is_(True)))}
+
+
+@app.get("/importar", response_class=HTMLResponse)
+def importar_form(request: Request, db: Session = Depends(get_db), u=Depends(usuario_atual)):
+    exigir(u, "cadastros")
+    return render(request, "importar.html", u, cont=_contagens_importacao(db), rel=None)
+
+
+@app.post("/importar/{tipo}")
+async def importar(tipo: str, request: Request, db: Session = Depends(get_db), u=Depends(usuario_atual)):
+    exigir(u, "cadastros")
+    form = await request.form()
+    rel, erro, caminho = None, None, None
+    try:
+        if tipo == "notas":
+            caminho, nome = await _arquivo_temporario(form.get("arquivo"))
+            rel = imp.importar_notas(db, caminho, nome, u.login, criar_produtos=form.get("criar_produtos") == "on")
+            if form.get("custos_nacionais") == "on":
+                r2 = imp.custos_nacionais_pela_ultima_compra(db, u.login)
+                rel.custos_gravados, rel.avisos = r2.custos_gravados, rel.avisos + r2.avisos
+        elif tipo == "tabela":
+            caminho, nome = await _arquivo_temporario(form.get("arquivo"))
+            usar_di = form.get("fator_origem") == "planilha"
+            fator = None if usar_di else (converter(Campo("fator", "Fator", "number", obrigatorio=True),
+                                                    form.get("fator") or "1.56"))
+            rel = imp.importar_tabela_dinamica(db, caminho, nome, u.login, fator=fator,
+                                               fornecedor=(form.get("fornecedor") or "").strip())
+        elif tipo == "custos_nacionais":
+            rel = imp.custos_nacionais_pela_ultima_compra(db, u.login, sobrescrever=form.get("sobrescrever") == "on")
+        elif tipo == "remover_exemplos":
+            exigir(u, "usuarios")
+            n = 0
+            usados = set(db.scalars(select(m.Simulacao.produto_id)).all())
+            for p in db.scalars(select(m.Produto).where(m.Produto.exemplo.is_(True))).all():
+                if p.id in usados:
+                    p.ativo = False
+                    continue
+                for ref in db.scalars(select(m.PrecoReferencia).where(m.PrecoReferencia.produto_id == p.id)).all():
+                    db.delete(ref)
+                for it in db.scalars(select(m.ContratoItem).where(m.ContratoItem.produto_id == p.id)).all():
+                    db.delete(it)
+                db.delete(p)
+                n += 1
+            registrar(db, u.login, "produto", None, "remover_exemplos", depois={"removidos": n})
+            db.commit()
+            rel = imp.Relatorio()
+            rel.avisos.append(f"{n} produto(s) fictício(s) removido(s). Os usados em simulações gravadas foram apenas "
+                              f"desativados.")
+        else:
+            _404()
+    except ValueError as e:
+        db.rollback()
+        erro = str(e)
+    except Exception as e:  # arquivo corrompido ou formato inesperado
+        db.rollback()
+        erro = f"Não foi possível ler o arquivo: {e.__class__.__name__}: {e}"
+    finally:
+        if caminho:
+            os.unlink(caminho)
+    return render(request, "importar.html", u, cont=_contagens_importacao(db), rel=rel, erro=erro, tipo=tipo)
+
+
+@app.get("/notas", response_class=HTMLResponse)
+def notas(request: Request, tipo: str = "", q: str = "", cfop: str = "", produto: str = "", formato: str = "",
+          db: Session = Depends(get_db), u=Depends(usuario_atual)):
+    st = select(m.NotaItem).order_by(m.NotaItem.data_emissao.desc(), m.NotaItem.id.desc())
+    if tipo:
+        st = st.where(m.NotaItem.tipo == tipo)
+    if cfop:
+        st = st.where(m.NotaItem.cfop.like(f"%{cfop}%"))
+    if produto:
+        st = st.where(m.NotaItem.produto_id == int(produto)) if produto.isdigit() else st
+    if q:
+        like = f"%{q}%"
+        st = st.where(m.NotaItem.descricao.ilike(like) | m.NotaItem.entidade.ilike(like) |
+                      m.NotaItem.numero_nfe.like(like) | m.NotaItem.codigo_erp.like(like))
+    if formato in ("csv", "xlsx"):
+        cab = ["Tipo", "Emissão", "NF-e", "Entidade", "CNPJ/CPF", "UF", "Utilização", "Cód. ERP", "Descrição", "NCM",
+               "CFOP", "UN", "Quant.", "Preço unit.", "Valor produtos", "Desconto", "Frete", "Seguro", "Desp. aduaneiras",
+               "II", "% ICMS", "ICMS", "ICMS-ST", "IPI", "PIS", "COFINS", "Total", "Produto no app"]
+        linhas = [[i.tipo, i.data_emissao, i.numero_nfe, i.entidade, i.documento, i.uf, i.utilizacao, i.codigo_erp,
+                   i.descricao, i.ncm, i.cfop, i.unidade, i.quantidade, i.preco_unitario, i.valor_produtos, i.desconto,
+                   i.frete, i.seguro, i.despesas_aduaneiras, i.ii, i.aliq_icms, i.icms, i.icms_st, i.ipi, i.pis,
+                   i.cofins, i.valor_total, i.produto.codigo if i.produto else ""]
+                  for i in db.scalars(st).all()]
+        if formato == "csv":
+            return Response(exportar.csv_bytes(*_tab(cab, linhas)), media_type="text/csv",
+                            headers={"Content-Disposition": "attachment; filename=notas.csv"})
+        return _xlsx("notas", {"Notas": _tab(cab, linhas)})
+    total = db.scalar(select(func.count()).select_from(st.order_by(None).subquery()))
+    return render(request, "notas.html", u, itens=db.scalars(st.limit(500)).all(), total=total,
+                  f=dict(request.query_params))
+
+
+@app.get("/notas/resumo", response_class=HTMLResponse)
+def notas_resumo(request: Request, desde: str = "", formato: str = "", db: Session = Depends(get_db),
+                 u=Depends(usuario_atual)):
+    d = None
+    if desde:
+        try:
+            d = date.fromisoformat(desde)
+        except ValueError:
+            d = None
+    linhas = imp.resumo_por_produto(db, d)
+    for r in linhas:
+        regra = [c for c in r["produto"].custos if c.canal == "importacao_direta" and c.moeda == "USD"]
+        r["fob"] = regra[0].valor if regra else None
+        r["fator"] = regra[0].fator if regra else None
+        r["custo_nacional"] = sum(Decimal(str(c.valor)) for c in r["produto"].custos
+                                  if c.canal == "fornecedor_nacional" and c.categoria != "tributo_recuperavel") or None
+    if formato == "xlsx":
+        cab = ["Código", "Descrição", "Origem", "NCM", "Qtd. comprada", "Preço médio de compra (R$)", "Última compra",
+               "FOB US$ (regra)", "Fator", "Custo nacional (R$, última nota)", "Qtd. vendida", "Faturamento (R$)",
+               "Preço médio de venda (R$)", "Última venda"]
+        dados = [[r["produto"].codigo, r["produto"].descricao, r["produto"].origem_produto, r["produto"].ncm,
+                  r["qtd_compra"], r["preco_medio_compra"],
+                  r["ultima_compra"].data_emissao if r["ultima_compra"] else None, r["fob"], r["fator"],
+                  r["custo_nacional"], r["qtd_venda"], r["faturamento"], r["preco_medio_venda"],
+                  r["ultima_venda"].data_emissao if r["ultima_venda"] else None] for r in linhas]
+        return _xlsx("resumo_produtos", {"Resumo": _tab(cab, dados)})
+    return render(request, "notas_resumo.html", u, linhas=linhas, desde=desde)
 
 
 @app.get("/ajuda", response_class=HTMLResponse)

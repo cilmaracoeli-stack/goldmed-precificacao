@@ -74,6 +74,19 @@ Endereços oficiais localizados em 02/12/2026 (data de consulta registrada) ou n
 8. **Enquadramento de cada produto** nos anexos da LC 214/2025 (levantamento por NCM já iniciado, todo pendente).
 9. **Cadastros reais**: CNPJ, município, regimes especiais do estabelecimento; NCM dos produtos nacionais; custos atualizados; fretes por região; política de CAPAG; comissões.
 
+## Dados importados (notas e tabela de preço)
+
+- O custo de importados usado na simulação é **FOB US$ × câmbio do cenário × fator** (decisão da empresa, fator
+  1,56). O custo real das notas (FOB em R$, frete, seguro, despesas aduaneiras, PIS/COFINS-importação) fica só como
+  acompanhamento no resumo por produto.
+- Produtos criados a partir das notas ou da tabela entram **sem enquadramento na reforma** (status pendente).
+- A ligação nota ↔ tabela usa o código do fabricante no início da descrição do ERP (ex.: "FibAgEx 1010 - ...").
+  Itens sem esse padrão ficam como produtos separados (código `ERP-<#Prod.>`) e podem ser ajustados no cadastro.
+- Unidades de compra e de venda podem divergir (caixa × unidade); a importação avisa quando a unidade da nota
+  difere do cadastro, mas não converte.
+- Custos nacionais gerados pela última nota consideram o ICMS destacado como crédito apenas se houver regra de
+  crédito vigente; ICMS-ST e IPI entram como custo não recuperável.
+
 ## Limitações conhecidas
 
 - Base de cálculo "por dentro" é modelada como coeficiente proporcional ao preço. Casos de base dupla do DIFAL, pauta fiscal, preço máximo ao consumidor e ST com base em PMC precisam ser convertidos para alíquota efetiva equivalente ou exigem extensão do motor.

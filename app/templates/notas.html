@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block titulo %}Itens de NF-e{% endblock %}
+{% block corpo %}
+<h1>Itens de NF-e importados</h1>
+<form class="acoes" method="get" role="search">
+ <label for="tipo" class="sr">Tipo</label><select id="tipo" name="tipo" style="max-width:160px"><option value="">Entrada e saída</option><option value="entrada" {{ 'selected' if f.get('tipo')=='entrada' }}>Entrada</option><option value="saida" {{ 'selected' if f.get('tipo')=='saida' }}>Saída</option></select>
+ <label for="q" class="sr">Buscar</label><input type="text" id="q" name="q" value="{{ f.get('q','') }}" placeholder="Produto, entidade, NF-e ou código" style="max-width:280px">
+ <label for="cfop" class="sr">CFOP</label><input type="text" id="cfop" name="cfop" value="{{ f.get('cfop','') }}" placeholder="CFOP" style="max-width:100px">
+ {% if f.get('produto') %}<input type="hidden" name="produto" value="{{ f.get('produto') }}">{% endif %}
+ <button type="submit">Filtrar</button>
+ <a class="btn sec" href="?{{ request.query_params }}&formato=csv">Exportar CSV</a><a class="btn sec" href="?{{ request.query_params }}&formato=xlsx">Exportar Excel</a>
+</form>
+<p class="small mut">{{ total }} item(ns){% if total > itens|length %}; exibindo os {{ itens|length }} mais recentes (a exportação traz todos){% endif %}.</p>
+<div class="tabela"><table><thead><tr><th>Tipo</th><th>Emissão</th><th>NF-e</th><th>Entidade</th><th>UF</th><th>Produto</th><th>NCM</th><th>CFOP</th><th>UN</th><th class="n">Quant.</th><th class="n">Preço unit.</th><th class="n">Valor</th><th class="n">% ICMS</th><th class="n">ICMS</th><th class="n">ICMS-ST</th><th class="n">PIS</th><th class="n">COFINS</th></tr></thead><tbody>
+{% for i in itens %}<tr><td>{{ 'Entrada' if i.tipo=='entrada' else 'Saída' }}</td><td>{{ i.data_emissao|data }}</td><td>{{ i.numero_nfe }}</td><td class="small">{{ i.entidade }}</td><td>{{ i.uf }}</td>
+<td class="small">{% if i.produto %}<a href="/c/produtos/{{ i.produto_id }}">{{ i.produto.codigo }}</a> {% endif %}{{ i.descricao }}</td><td>{{ i.ncm }}</td><td>{{ i.cfop }}</td><td>{{ i.unidade }}</td>
+<td class="n">{{ i.quantidade|num }}</td><td class="n">{{ i.preco_unitario|brl }}</td><td class="n">{{ i.valor_produtos|brl }}</td><td class="n">{{ i.aliq_icms|num }}</td><td class="n">{{ i.icms|brl }}</td><td class="n">{{ i.icms_st|brl }}</td><td class="n">{{ i.pis|brl }}</td><td class="n">{{ i.cofins|brl }}</td></tr>
+{% else %}<tr><td colspan="17" class="mut">Nenhum item. Importe um relatório em <a href="/importar">Importar dados reais</a>.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
