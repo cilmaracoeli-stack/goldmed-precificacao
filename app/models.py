@@ -4,10 +4,24 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Optional
 
+from decimal import Decimal
+
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-NUM = Numeric(18, 6)
+class _Numero(TypeDecorator):
+    """Numeric que aceita str/int/float e grava como Decimal (o PostgreSQL rejeita tipos misturados no mesmo lote)."""
+    impl = Numeric(18, 6)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None or isinstance(value, Decimal):
+            return value
+        return Decimal(str(value).strip().replace(",", ".")) if str(value).strip() else None
+
+
+NUM = _Numero()
 
 
 class Base(DeclarativeBase):

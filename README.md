@@ -60,6 +60,23 @@ Roteiro manual sugerido:
 - Histórico imutável com as premissas e versões usadas; exportação CSV/Excel; memória de cálculo em Excel.
 - Painel de pendências legais, margens abaixo do objetivo e contratos a vencer; trilha de auditoria; controle de acesso por papel.
 
+## Publicar online (Render)
+
+O arquivo `render.yaml` cria no [Render](https://render.com) o app e um banco PostgreSQL privado
+(sem acesso externo), com HTTPS e chave de sessão gerada automaticamente.
+
+1. Crie uma conta no Render entrando com o GitHub e autorize o acesso ao repositório `goldmed-precificacao`.
+2. No painel: **New → Blueprint**, escolha o repositório e confirme.
+3. Quando pedir `SENHA_INICIAL`, digite uma senha forte: ela vale para os usuários `admin`, `fiscal`,
+   `comercial` e `consulta`. Troque as senhas em **Sistema → Usuários** no primeiro acesso.
+4. Ao terminar, o endereço fica como `https://goldmed-precificacao.onrender.com` (pode ter um sufixo).
+   O acesso exige login; quem não tiver usuário não vê nada.
+5. Importe os dados reais em **Dados reais → Importar**.
+
+Custo estimado em 12/2026: US$ 7/mês (app) + US$ 6/mês (banco) + US$ 0,30/GB de armazenamento do banco.
+Os planos gratuitos não servem para uso real: o app "dorme" após 15 min sem acesso e o banco grátis é apagado
+após 30 dias. Cada novo commit na branch `main` atualiza o app automaticamente.
+
 ## Carregar os dados reais da empresa
 
 Os dados reais **não ficam no repositório**: são importados para o banco do app.

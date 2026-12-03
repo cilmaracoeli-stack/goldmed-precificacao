@@ -7,6 +7,10 @@ from sqlalchemy.orm import sessionmaker
 from .models import Base
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./precificacao.db")
+# Provedores (Render, Railway, Heroku) entregam postgres:// ou postgresql://; usamos o driver psycopg 3.
+for _prefixo in ("postgres://", "postgresql://"):
+    if DATABASE_URL.startswith(_prefixo):
+        DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(_prefixo):]
 _args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=_args, future=True)
 
