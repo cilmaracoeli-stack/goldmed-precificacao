@@ -1,12 +1,13 @@
 # Publicação no Render (https://render.com) a partir deste repositório.
 # No painel do Render: New > Blueprint > escolha este repositório. Ele cria o app e o banco PostgreSQL.
-# Custo estimado (preços do Render em 12/2026): app "0.5c-512mb" US$ 7/mês + banco "0.1c-256mb" US$ 6/mês
-# + armazenamento do banco (US$ 0,30/GB). Confira em https://render.com/pricing antes de confirmar.
+# Configuração atual: PLANOS GRATUITOS (para teste). Limitações do Render: o app "dorme" após 15 min sem acesso
+# (leva ~1 min para acordar) e o banco grátis EXPIRA 30 dias após a criação (depois de 14 dias de carência é apagado).
+# Para uso real, troque para plan: 0.5c-512mb (app, US$ 7/mês) e plan: 0.1c-256mb (banco, US$ 6/mês) – preços de 12/2026.
 services:
   - type: web
     name: goldmed-precificacao
     runtime: python
-    plan: 0.5c-512mb    # instância paga mais barata (US$ 7/mês), não "dorme"
+    plan: free          # pago: 0.5c-512mb (US$ 7/mês), não "dorme"
     region: virginia
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
@@ -30,7 +31,7 @@ services:
 
 databases:
   - name: goldmed-precificacao-db
-    plan: 0.1c-256mb    # banco pago mais barato (US$ 6/mês)
+    plan: free          # expira em 30 dias; pago: 0.1c-256mb (US$ 6/mês)
     region: virginia
     databaseName: precificacao
     ipAllowList: []   # sem acesso externo ao banco; só o app acessa pela rede interna

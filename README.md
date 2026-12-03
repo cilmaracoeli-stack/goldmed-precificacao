@@ -73,9 +73,9 @@ O arquivo `render.yaml` cria no [Render](https://render.com) o app e um banco Po
    O acesso exige login; quem não tiver usuário não vê nada.
 5. Importe os dados reais em **Dados reais → Importar**.
 
-Custo estimado em 12/2026: US$ 7/mês (app) + US$ 6/mês (banco) + US$ 0,30/GB de armazenamento do banco.
-Os planos gratuitos não servem para uso real: o app "dorme" após 15 min sem acesso e o banco grátis é apagado
-após 30 dias. Cada novo commit na branch `main` atualiza o app automaticamente.
+O `render.yaml` está nos **planos gratuitos** (teste): o app "dorme" após 15 min sem acesso e o banco grátis
+expira 30 dias após a criação (é apagado após mais 14 dias). Antes disso, exporte o que precisar ou troque para os
+planos pagos (em 12/2026: US$ 7/mês o app e US$ 6/mês o banco, mais US$ 0,30/GB), editando `plan` no arquivo. Cada novo commit na branch `main` atualiza o app automaticamente.
 
 ## Carregar os dados reais da empresa
 
