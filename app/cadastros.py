@@ -183,6 +183,10 @@ _reg(Entidade("produtos", m.Produto, "Produtos e serviços", "cadastros", [
           opcoes=_op({"pendente": "Pendente de validação", "validado": "Validado"}), lista=True),
     Campo("classe_reforma_obs", "Observação do enquadramento", "textarea"),
     Campo("registro_anvisa", "Registro ANVISA"),
+    Campo("ref_fornecedor", "Código do fabricante", ajuda="Ex.: Airo 1245. Usado para ligar a tabela de preço às notas."),
+    Campo("codigo_erp", "Código no ERP (FLUXIS)", ajuda="Coluna '#Prod.' do relatório de NF-e."),
+    Campo("qtd_caixa", "Quantidade por caixa", "number"),
+    Campo("ean", "EAN"),
     Campo("ativo", "Ativo", "bool"),
     EXEMPLO,
 ], ordem="codigo"))

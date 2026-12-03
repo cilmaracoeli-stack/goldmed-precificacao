@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block titulo %}Importar dados reais{% endblock %}
+{% block corpo %}
+<h1>Importar dados reais</h1>
+<p class="mut">Os arquivos são lidos e gravados no banco do app; o arquivo original não fica guardado. Reimportar o mesmo arquivo não duplica linhas. Toda importação fica registrada na trilha de auditoria.</p>
+{% if erro %}<div class="msg erro" role="alert">{{ erro }}</div>{% endif %}
+{% if rel %}<div class="msg ok" role="status"><b>Concluído:</b> {{ rel.resumo() }}
+{% if rel.avisos %}<details style="margin-top:.4rem"><summary>{{ rel.avisos|length }} aviso(s) para conferir</summary><ul class="small">{% for a in rel.avisos %}<li>{{ a }}</li>{% endfor %}</ul></details>{% endif %}</div>{% endif %}
+<div class="grid">
+ <div class="card"><div class="mut small">Itens de NF-e de entrada</div><div class="kpi">{{ cont.notas_entrada }}</div></div>
+ <div class="card"><div class="mut small">Itens de NF-e de saída</div><div class="kpi">{{ cont.notas_saida }}</div></div>
+ <div class="card"><div class="mut small">Produtos cadastrados</div><div class="kpi">{{ cont.produtos }}</div><div class="small mut">{{ cont.produtos_exemplo }} fictício(s) de demonstração</div></div>
+</div>
+
+<form class="card" method="post" action="/importar/tabela" enctype="multipart/form-data" style="margin-top:1rem">
+<h2>1. Tabela de preço dinâmica (Excel)</h2>
+<p class="small mut">Planilha com blocos por linha de produto: "Produto:", "Registro ANVISA / NCM / Dólar", e o cabeçalho "Código | Dimensões | FOB USD | ... | Preço Unitário Distribuidor | Preço Mínimo Cirurgica | Preço Unitário mínimo Hospital | Preço Mínimo Cliente Final...". Cria ou atualiza os produtos, grava o custo FOB em US$ (canal importação direta) e os preços praticados por segmento como preços de referência.</p>
+<div style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+ <div><label for="arq_tab">Arquivo .xlsx *</label><input type="file" id="arq_tab" name="arquivo" accept=".xlsx,.xlsm" required></div>
+ <div><label for="fornecedor">Fornecedor</label><input type="text" id="fornecedor" name="fornecedor" placeholder="Vazio: usa o nome da aba"></div>
+ <div><span class="lbl"><b>Fator de custo Brasil</b></span>
+  <label style="font-weight:400"><input type="radio" name="fator_origem" value="regra" checked> Regra da empresa: <input type="text" inputmode="decimal" name="fator" value="1.56" style="width:5rem" aria-label="Fator"></label><br>
+  <label style="font-weight:400"><input type="radio" name="fator_origem" value="planilha"> Fator DI de cada bloco da planilha</label>
+  <div class="ajuda">Custo = FOB US$ × câmbio do cenário × fator. Decisão atual: 1,56 (cobre hedge e nacionalização).</div></div>
+</div>
+<div class="acoes"><button type="submit">Importar tabela</button></div>
+</form>
+
+<form class="card" method="post" action="/importar/notas" enctype="multipart/form-data" style="margin-top:1rem">
+<h2>2. Relatório analítico de NF-e (FLUXIS)</h2>
+<p class="small mut">Arquivo "nfeAnaliticoPorPeriodo.xls" (entrada ou saída) exportado do FLUXIS. Os itens ficam disponíveis para consulta e para o resumo de custo real x preço praticado. O custo de importados continua pela regra FOB × câmbio × fator; as notas servem de acompanhamento.</p>
+<div style="display:grid;gap:.8rem 1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+ <div><label for="arq_nf">Arquivo .xls *</label><input type="file" id="arq_nf" name="arquivo" accept=".xls,.xml" required></div>
+ <div class="chk" style="flex-direction:column">
+  <label><input type="checkbox" name="criar_produtos" checked> Criar produtos e fornecedores que ainda não existem (só compras para revenda e vendas de mercadoria)</label>
+  <label><input type="checkbox" name="custos_nacionais"> Gerar custo de aquisição dos produtos de fornecedor nacional pela última nota de compra</label>
+ </div>
+</div>
+<div class="acoes"><button type="submit">Importar notas</button></div>
+</form>
+
+<div class="lado" style="margin-top:1rem">
+<form class="card" method="post" action="/importar/custos_nacionais">
+<h2>3. Custos nacionais pela última compra</h2>
+<p class="small mut">Para cada produto comprado de fornecedor nacional para revenda, grava o preço sem ICMS, o ICMS destacado (crédito potencial), ICMS-ST, IPI e frete, por unidade, a partir da última NF-e importada.</p>
+<label style="font-weight:400"><input type="checkbox" name="sobrescrever"> Substituir custos nacionais já cadastrados</label>
+<div class="acoes"><button type="submit" class="sec btn">Gerar custos</button></div>
+</form>
+{% if pode(usuario.papel, 'usuarios') %}
+<form class="card" method="post" action="/importar/remover_exemplos">
+<h2>4. Remover produtos fictícios</h2>
+<p class="small mut">Apaga os produtos de demonstração (marcados "exemplo"). Os que já foram usados em simulações gravadas são apenas desativados. Regras, perfis e políticas não são alterados.</p>
+<div class="acoes"><button type="submit" class="sec btn">Remover {{ cont.produtos_exemplo }} produto(s) fictício(s)</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}
