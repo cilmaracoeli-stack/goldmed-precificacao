@@ -40,17 +40,17 @@ def test_revenda_varejista_mg_igual_tabela_v10(comercial):
     s = _sim(comercial)
     p = s.parametros
     assert p["metodo"] == "margem_sobre_preco" and Decimal(p["alvo_pct"]) == 25
-    assert Decimal(p["comissao_pct"]) == 5 and Decimal(p["frete_pct"]) == 3 and Decimal(p["outras_variaveis_pct"]) == Decimal("0.5")
+    assert Decimal(p["comissao_pct"]) == 5 and Decimal(p["frete_pct"]) == 6 and Decimal(p["outras_variaveis_pct"]) == Decimal("0.5")
     r = s.resultado
     custo = Decimal(r["custo_liquido"])
     trib = {t["tributo"]: t for t in r["tributos"]}
     assert Decimal(trib["IRPJ_CSLL_PRESUMIDO"]["coeficiente_pct"]) == Decimal("2.2")
-    # Preço da v10 = custo ÷ (1 − tributos por dentro − comissão 5% − frete 3% − custo financeiro − outras 0,5%
+    # Preço da v10 = custo ÷ (1 − tributos por dentro − comissão 5% − frete MG 6% − custo financeiro − outras 0,5%
     # − margem 25%). Os tributos por dentro vêm das regras vigentes (outros testes criam versões de regras).
     d = sum(Decimal(t["coeficiente_efetivo_pct"]) for t in r["tributos"]
             if t["forma"] == "por_dentro" and t["efeito"] == "onera")
     fin = custo_financeiro_fracao(30, Decimal("1.5")) * 100
-    den = 1 - (d + 5 + 3 + fin + Decimal("0.5") + 25) / 100
+    den = 1 - (d + 5 + 6 + fin + Decimal("0.5") + 25) / 100
     assert abs(Decimal(r["preco_produto"]) - custo / den) < Decimal("0.02")
     st = Decimal(trib["ICMS_ST"]["coeficiente_pct"])
     assert st == Decimal("11.8494")  # 18% × 1,6583 − 18%
@@ -60,7 +60,7 @@ def test_difal_sp_e_piso(comercial):
     s = _sim(comercial, uf_destino="SP", perfil="UF_PJ_CF_DIFAL", segmento="HOSPITAL")
     trib = {t["tributo"]: t for t in s.resultado["tributos"]}
     assert Decimal(trib["ICMS_DIFAL"]["coeficiente_pct"]) == Decimal("17.0732")
-    assert Decimal(s.parametros["frete_pct"]) == 3 and int(s.parametros["prazo_dias"]) == 60
+    assert Decimal(s.parametros["frete_pct"]) == Decimal("4.5") and int(s.parametros["prazo_dias"]) == 60
     piso = _sim(comercial, segmento="PISO")
     assert Decimal(piso.parametros["alvo_pct"]) == 15
     revenda_sp = _sim(comercial, uf_destino="SP", perfil="UF_PJ_REVENDA", segmento="DISTRIBUIDOR")
