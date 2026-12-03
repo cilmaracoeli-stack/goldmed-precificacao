@@ -339,6 +339,45 @@ def custos_nacionais_pela_ultima_compra(db: Session, usuario: str = "sistema", s
     return rel
 
 
+def custos_importados_sem_fob(db: Session, usuario: str = "sistema", fator: Decimal = Decimal("1.53"),
+                              meses: int = 12) -> Relatorio:
+    """Importados diretos sem FOB na tabela: custo = (custo bruto da NF − ICMS da NF) × fator (padrão 1,53).
+
+    Mesma regra da tabela v10: média ponderada das NF-e de importação (CFOP 3.xxx) dos 12 meses anteriores à
+    última compra; o fator 1,53 é a mediana Custo Brasil ÷ custo da NF dos produtos com FOB.
+    """
+    rel = Relatorio()
+    por_prod: dict[int, list[NotaItem]] = defaultdict(list)
+    for it in db.scalars(select(NotaItem).where(NotaItem.tipo == "entrada", NotaItem.produto_id.is_not(None),
+                                                NotaItem.cfop.like("3%"))).all():
+        if it.quantidade and it.data_emissao:
+            por_prod[it.produto_id].append(it)
+    for pid, itens in por_prod.items():
+        p = db.get(Produto, pid)
+        if any(c.canal == "importacao_direta" and c.moeda == "USD" for c in p.custos):
+            continue  # tem FOB: vale a regra FOB × câmbio × fator DI
+        ultima = max(i.data_emissao for i in itens)
+        inicio = date(ultima.year - 1, ultima.month, min(ultima.day, 28)) if meses == 12 else ultima
+        janela = [i for i in itens if i.data_emissao >= inicio]
+        q = sum(Decimal(str(i.quantidade)) for i in janela)
+        bruto = sum(Decimal(str(i.valor_total)) for i in janela) / q
+        icms = sum(Decimal(str(i.icms or 0)) for i in janela) / q
+        for c in [c for c in p.custos if c.canal == "importacao_direta"]:
+            p.custos.remove(c)
+        p.custos.append(CustoProduto(
+            canal="importacao_direta", categoria="aquisicao", moeda="BRL", fator=fator,
+            valor=(bruto - icms).quantize(Decimal("0.000001")), vigencia_inicio=None,
+            descricao="Custo da NF de importação sem ICMS × fator (produto sem FOB na tabela)",
+            origem_dado=(f"Média de {len(janela)} NF-e de importação de {inicio.strftime('%d/%m/%Y')} a "
+                         f"{ultima.strftime('%d/%m/%Y')}: bruto R$ {bruto:.4f} − ICMS R$ {icms:.4f}; fator {fator} "
+                         f"(tabela v10)")[:200]))
+        rel.custos_gravados += 1
+        rel.produtos_atualizados += 1
+    registrar(db, usuario, "custo_produto", None, "custos_importados_sem_fob", depois={"resultado": rel.resumo()})
+    db.commit()
+    return rel
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Tabela de Preço Dinâmica (Excel com blocos por linha de produto)
 # ---------------------------------------------------------------------------------------------------------------

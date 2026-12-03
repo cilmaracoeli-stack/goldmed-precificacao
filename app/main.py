@@ -40,6 +40,10 @@ async def _ciclo(_app):
         from .services.seed import seed
         with SessionLocal() as db:
             seed(db)
+    with SessionLocal() as db:  # bancos já existentes recebem as premissas da tabela v10 uma única vez
+        from .services import premissas_v10
+        if db.scalar(select(m.Empresa.id)) is not None:
+            premissas_v10.aplicar(db)
     yield
 
 
@@ -846,7 +850,9 @@ async def importar(tipo: str, request: Request, db: Session = Depends(get_db), u
             rel = imp.importar_notas(db, caminho, nome, u.login, criar_produtos=form.get("criar_produtos") == "on")
             if form.get("custos_nacionais") == "on":
                 r2 = imp.custos_nacionais_pela_ultima_compra(db, u.login)
-                rel.custos_gravados, rel.avisos = r2.custos_gravados, rel.avisos + r2.avisos
+                r3 = imp.custos_importados_sem_fob(db, u.login)
+                rel.custos_gravados = r2.custos_gravados + r3.custos_gravados
+                rel.avisos = rel.avisos + r2.avisos
         elif tipo == "tabela":
             caminho, nome = await _arquivo_temporario(form.get("arquivo"))
             usar_di = form.get("fator_origem") == "planilha"
@@ -856,6 +862,8 @@ async def importar(tipo: str, request: Request, db: Session = Depends(get_db), u
                                                fornecedor=(form.get("fornecedor") or "").strip())
         elif tipo == "custos_nacionais":
             rel = imp.custos_nacionais_pela_ultima_compra(db, u.login, sobrescrever=form.get("sobrescrever") == "on")
+            r3 = imp.custos_importados_sem_fob(db, u.login)
+            rel.custos_gravados += r3.custos_gravados
         elif tipo == "remover_exemplos":
             exigir(u, "usuarios")
             n = 0

@@ -185,6 +185,8 @@ def simular(db: Session, *, produto: Produto, estabelecimento: Estabelecimento, 
                 params = dataclasses.replace(
                     params, risco_pct=_d(capag_obj.risco_pct) or Decimal(0),
                     comissao_pct=params.comissao_pct + (_d(capag_obj.comissao_adicional_pct) or Decimal(0)))
+                if capag_obj.prazo_dias is not None:
+                    params = dataclasses.replace(params, prazo_dias=capag_obj.prazo_dias)
 
     # Ajustes do usuário
     alteracoes = {}

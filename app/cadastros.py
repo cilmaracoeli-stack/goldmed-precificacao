@@ -258,6 +258,8 @@ _reg(Entidade("fretes", m.FreteRegiao, "Frete por UF / região", "comercial", [
 _reg(Entidade("capag", m.AjusteCapag, "Ajuste por CAPAG (licitações)", "comercial", [
     Campo("nota", "Nota CAPAG", obrigatorio=True, lista=True),
     Campo("risco_pct", "Acréscimo de risco (% do preço)", "number", lista=True),
+    Campo("prazo_dias", "Prazo esperado de pagamento (dias)", "number", "Se preenchido, substitui o prazo da política "
+          "no custo financeiro da licitação.", lista=True),
     Campo("comissao_adicional_pct", "Comissão adicional (%)", "number", lista=True),
     Campo("observacoes", "Observações", "textarea", lista=True),
     EXEMPLO,

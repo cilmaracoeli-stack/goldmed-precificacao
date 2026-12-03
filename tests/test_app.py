@@ -87,7 +87,7 @@ def test_licitacao_aplica_capag_e_orgao_publico_tem_icms_exonerado(comercial):
     sid = int(r.headers["location"].rsplit("/", 1)[1])
     with SessionLocal() as db:
         s = db.get(m.Simulacao, sid)
-        assert float(s.parametros["risco_pct"]) == 3
+        assert float(s.parametros["risco_pct"]) == 4 and int(s.parametros["prazo_dias"]) == 75  # CAPAG C (tabela v10)
         icms = next(t for t in s.resultado["tributos"] if t["tributo"] == "ICMS")
         assert icms["destacado"] == "0.00"
 

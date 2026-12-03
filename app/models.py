@@ -288,6 +288,7 @@ class AjusteCapag(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nota: Mapped[str] = mapped_column(String(2), unique=True)
     risco_pct: Mapped[float] = mapped_column(NUM, default=0)
+    prazo_dias: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # prazo esperado de pagamento do órgão
     comissao_adicional_pct: Mapped[float] = mapped_column(NUM, default=0)
     observacoes: Mapped[str] = mapped_column(Text, default="")
     exemplo: Mapped[bool] = mapped_column(Boolean, default=False)
