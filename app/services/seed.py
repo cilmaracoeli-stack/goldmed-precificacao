@@ -368,4 +368,6 @@ def seed(db: Session, com_usuarios: bool = True):
     db.add(ContratoItem(contrato_id=ct.id, produto_id=fib_ag.id, preco=25))
     db.add(PrecoReferencia(produto_id=fib_ag.id, segmento="CLINICA_HOMECARE", descricao="Preço praticado (fictício)", valor="20.00", data=date(2026, 11, 1)))
     db.commit()
+    from .premissas_v10 import aplicar
+    aplicar(db, "carga-inicial")
     return True

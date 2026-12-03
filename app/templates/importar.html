@@ -32,7 +32,7 @@
  <div><label for="arq_nf">Arquivo .xls *</label><input type="file" id="arq_nf" name="arquivo" accept=".xls,.xml" required></div>
  <div class="chk" style="flex-direction:column">
   <label><input type="checkbox" name="criar_produtos" checked> Criar produtos e fornecedores que ainda não existem (só compras para revenda e vendas de mercadoria)</label>
-  <label><input type="checkbox" name="custos_nacionais"> Gerar custo de aquisição dos produtos de fornecedor nacional pela última nota de compra</label>
+  <label><input type="checkbox" name="custos_nacionais"> Gerar custos pelas notas: nacionais pela última compra; importados sem FOB pela média de 12 meses × 1,53</label>
  </div>
 </div>
 <div class="acoes"><button type="submit">Importar notas</button></div>
@@ -40,8 +40,8 @@
 
 <div class="lado" style="margin-top:1rem">
 <form class="card" method="post" action="/importar/custos_nacionais">
-<h2>3. Custos nacionais pela última compra</h2>
-<p class="small mut">Para cada produto comprado de fornecedor nacional para revenda, grava o preço sem ICMS, o ICMS destacado (crédito potencial), ICMS-ST, IPI e frete, por unidade, a partir da última NF-e importada.</p>
+<h2>3. Custos pelas notas</h2>
+<p class="small mut">Para cada produto comprado de fornecedor nacional para revenda, grava o preço sem ICMS, o ICMS destacado (crédito potencial), ICMS-ST, IPI e frete, por unidade, a partir da última NF-e importada. Importados diretos sem FOB na tabela recebem (custo da NF − ICMS) × 1,53, média dos 12 meses anteriores à última compra (regra da tabela v10).</p>
 <label style="font-weight:400"><input type="checkbox" name="sobrescrever"> Substituir custos nacionais já cadastrados</label>
 <div class="acoes"><button type="submit" class="sec btn">Gerar custos</button></div>
 </form>
