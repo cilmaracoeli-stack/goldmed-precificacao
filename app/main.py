@@ -41,9 +41,10 @@ async def _ciclo(_app):
         with SessionLocal() as db:
             seed(db)
     with SessionLocal() as db:  # bancos já existentes recebem as premissas da tabela v10 uma única vez
-        from .services import premissas_v10
+        from .services import premissas_frete, premissas_v10
         if db.scalar(select(m.Empresa.id)) is not None:
             premissas_v10.aplicar(db)
+            premissas_frete.aplicar(db)
     yield
 
 

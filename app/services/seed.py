@@ -370,4 +370,6 @@ def seed(db: Session, com_usuarios: bool = True):
     db.commit()
     from .premissas_v10 import aplicar
     aplicar(db, "carga-inicial")
+    from .premissas_frete import aplicar as aplicar_frete
+    aplicar_frete(db, "carga-inicial")
     return True

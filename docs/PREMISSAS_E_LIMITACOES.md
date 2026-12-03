@@ -59,7 +59,8 @@ Endereços oficiais localizados em 02/12/2026 (data de consulta registrada) ou n
 | CBS 11,35% a partir de 2027, redução de 60% (Anexo IV), zero para órgão público/CEBAS | Alíquota prevista informada pela empresa; enquadramento da planilha NCMs_LC214 |
 | Custo importado = FOB USD × câmbio 6,00 × fator 1,56 | Decisão da empresa (cobre hedge e nacionalização) |
 | Produtos, fornecedores, custos FOB e multiplicadores por segmento | **Fictícios**, só para demonstrar o método |
-| Frete por região (4% a 7%), CAPAG (A 0%, B 1%, C 3%, D 5%) | Ilustrativos |
+| Frete por UF: MG 6%; SP, RJ e ES 4,5%; Sul 4%; Centro-Oeste 5,5%; Nordeste 6%; Norte 10% | Análise de frete por estado (186 cotações, dez/2026); substitui o frete regional da v10; a confirmar com frete pago |
+| Frete fixo por remessa abaixo de um pedido mínimo por região | Ainda não aplicado: mínimos a validar (o campo "frete fixo" do cadastro já existe) |
 | Regras de ICMS terminam em 31/12/2028 | Proposital: o cenário 2029 mostra o bloqueio por falta das regras de transição ICMS→IBS |
 
 ## O que a empresa precisa configurar e validar
