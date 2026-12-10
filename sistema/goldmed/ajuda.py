@@ -29,7 +29,7 @@ CAMPOS = {
     "compra.cambio_modo": "Automático: o sistema consulta a PTAX venda do Banco Central uma vez por dia, tira a média dos últimos dias e soma o acréscimo. Manual: usa o valor digitado.",
     "compra.cambio_acrescimo": "Percentual somado à média do dólar para cobrir a variação cambial (hedge). Decisão de 10/12/2026: 10%.",
     "compra.cambio_dias": "Quantos dias corridos entram na média do dólar. Decisão de 10/12/2026: 30 dias.",
-    "compra.fator_importacao": "Multiplicador que cobre frete internacional, seguro, impostos e despesas de nacionalização. Ex.: US$ 10 × 6,00 × 1,56 = R$ 93,60 de custo.",
+    "compra.fator_importacao": "Multiplicador que cobre frete internacional, seguro, impostos e despesas de nacionalização. Ex.: US$ 10 × 6,50 × 1,56 = R$ 101,40 de custo.",
     "compra.ipi_no_custo": "Marcado: o IPI pago na compra de fornecedor nacional soma no custo.",
     "compra.frete_compra_nacional": "Frete usado para fornecedores que não estão na tabela ao lado. Percentual sobre o valor da nota de compra.",
     "compra.st_nacional_so_mg": "Itens nacionais sujeitos à ST em MG: a ST não vem na nota de compra, a GoldMed paga uma guia avulsa. Marcado: esse valor é somado ao preço só nas vendas dentro de MG, sem margem em cima (a base já considera a MVA). Nas vendas para fora de MG não entra, porque a GoldMed pede a restituição.",

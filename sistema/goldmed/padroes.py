@@ -81,7 +81,7 @@ PADROES = {
         "cambio_modo": "auto",      # 'auto' = média PTAX venda × (1 + acréscimo); 'manual' = valor abaixo
         "cambio_dias": 30,
         "cambio_acrescimo": 0.10,   # decisão da Cilmara 10/12/2026 (corrigido de 22% para 10%)
-        "cambio": 6.00,             # valor manual (usado também se a cotação não puder ser consultada)
+        "cambio": 6.50,             # valor manual (usado também se a cotação não puder ser consultada)
         "fator_importacao": 1.56,
         "ipi_no_custo": True,
         "st_nacional_so_mg": True,       # ST paga por guia entra no preço só em vendas dentro de MG
