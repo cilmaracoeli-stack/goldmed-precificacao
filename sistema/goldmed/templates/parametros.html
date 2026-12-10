@@ -53,12 +53,12 @@
       {{ m.campo("federais.csll", "CSLL sobre a receita", P.federais.csll) }}
     </div>
     <h3>Reduções da LC 214/2025 · produtos para saúde</h3>
-    <p class="exp">Cada produto é enquadrado em uma linha desta tabela pelo NCM (o cadastro de produtos vem na próxima etapa). A maioria dos produtos da GoldMed está no <b>Anexo IV</b>.</p>
+    <p class="exp">Cada produto é enquadrado em uma linha desta tabela pelo NCM (o cadastro de produtos vem na próxima etapa). Os produtos <b>importados diretamente pela GoldMed</b> pagam a <b>alíquota geral</b>; só alguns itens nacionais (Cirúrgica Fernandes, Membracel, Helianto) estão no <b>Anexo IV</b>.</p>
     <table class="tab larga anexos{% if 'anexos' in validar %} validar-tab{% endif %}">
       <tr><th>Enquadramento</th><th>Base legal</th><th>Redução em qualquer venda {{ m.info(colunas.anexo_reducao) }}</th><th>Zero p/ órgão público e CEBAS {{ m.info(colunas.anexo_zero) }}</th></tr>
       {% for a in P.anexos %}{% set i = loop.index0 %}
-      <tr class="{% if a.id == 'anexo_iv' %}destaque{% endif %}">
-        <td class="nome">{{ a.nome }} {{ m.info(a.explica) }}{% if a.id == 'anexo_iv' %} <em class="tag-gm">maioria GoldMed</em>{% endif %}</td>
+      <tr class="{% if a.id in ('geral','anexo_iv') %}destaque{% endif %}">
+        <td class="nome">{{ a.nome }} {{ m.info(a.explica) }}{% if a.id == 'geral' %} <em class="tag-gm">importados GoldMed</em>{% elif a.id == 'anexo_iv' %} <em class="tag-gm cinza-tag">alguns nacionais</em>{% endif %}</td>
         <td class="lei">{{ a.lei }}</td>
         <td>{% if a.id == 'geral' %}<span class="cinza">—</span>{% else %}{{ m.pct("anexos."~i~".reducao", a.reducao) }} %{% endif %}</td>
         <td class="c">{% if a.id == 'geral' %}<span class="cinza">—</span>{% else %}<input type="checkbox" data-path="anexos.{{ i }}.zero_publico" data-tipo="bool" {% if a.zero_publico %}checked{% endif %}>{% endif %}</td>
@@ -225,7 +225,7 @@
       <label class="chkl"><input id="origImp" type="checkbox"> origem importada (4%)</label>
     </div>
     <div class="f2">
-      <label>Enquadramento CBS<select id="enq">{% for a in P.anexos %}<option value="{{ a.id }}" {% if a.id=='anexo_iv' %}selected{% endif %}>{{ a.nome }}</option>{% endfor %}</select></label>
+      <label>Enquadramento CBS<select id="enq">{% for a in P.anexos %}<option value="{{ a.id }}" {% if a.id=='geral' %}selected{% endif %}>{{ a.nome }}</option>{% endfor %}</select></label>
       <label>UF de destino<select id="uf">{% for u in P.ufs %}<option {% if u.uf=='MG' %}selected{% endif %}>{{ u.uf }}</option>{% endfor %}</select></label>
       <label>Destinatário<select id="perfil">{% for p in P.perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
       <label>Tipo de cliente<select id="cliente">{% for c in P.clientes %}<option value="{{ c.id }}" {% if c.id=='hospital' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>

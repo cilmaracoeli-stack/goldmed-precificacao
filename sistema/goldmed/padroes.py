@@ -44,9 +44,9 @@ PADROES = {
     # é órgão público (adm. direta, autarquia, fundação) ou entidade de saúde imune com CEBAS que atende o SUS
     "anexos": [
         {"id": "geral", "nome": "Alíquota geral (fora dos anexos)", "lei": "LC 214, art. 14", "reducao": 0.0, "zero_publico": False,
-         "explica": "Produto que não está em nenhum anexo de redução. Paga a alíquota cheia da CBS. Órgão público ainda tem o redutor de compras governamentais."},
+         "explica": "Produto que não está em nenhum anexo de redução: paga a alíquota cheia da CBS. É o caso dos produtos importados diretamente pela GoldMed (Pharmaplast, Kwality). Na venda para órgão público ainda vale o redutor de compras governamentais."},
         {"id": "anexo_iv", "nome": "Anexo IV · Dispositivos médicos", "lei": "art. 131 (60%) e art. 144, II (zero)", "reducao": 0.60, "zero_publico": True,
-         "explica": "A maioria dos produtos da GoldMed (curativos, coberturas, fixações). Redução de 60% em qualquer venda. Alíquota zero quando quem compra é órgão público ou entidade CEBAS que atende o SUS. O item precisa cumprir as regras da Anvisa."},
+         "explica": "Alguns produtos de fornecedores nacionais: itens da Cirúrgica Fernandes, a Membracel e os produtos Helianto. Redução de 60% em qualquer venda. Alíquota zero quando quem compra é órgão público ou entidade CEBAS que atende o SUS. O item precisa cumprir as regras da Anvisa."},
         {"id": "anexo_xii", "nome": "Anexo XII · Dispositivos médicos com alíquota zero", "lei": "art. 144, I", "reducao": 1.0, "zero_publico": True,
          "explica": "Dispositivos médicos listados no Anexo XII têm alíquota zero em qualquer venda, para qualquer cliente."},
         {"id": "anexo_v", "nome": "Anexo V · Acessibilidade para pessoas com deficiência", "lei": "art. 132 (60%) e art. 145, II (zero)", "reducao": 0.60, "zero_publico": True,
@@ -142,4 +142,10 @@ def completar(dados):
             elif isinstance(v, dict) and isinstance(d[k], dict):
                 junta(d[k], v)
     junta(dados, base)
+    # nomes, base legal e explicações dos anexos vêm sempre da versão atual do sistema
+    textos = {a["id"]: a for a in base["anexos"]}
+    for a in dados.get("anexos", []):
+        if a.get("id") in textos:
+            for k in ("nome", "lei", "explica"):
+                a[k] = textos[a["id"]][k]
     return dados

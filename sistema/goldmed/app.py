@@ -24,19 +24,20 @@ def _vigente():
 
 
 CENARIOS = [
-    ("Importado · Hospitalar · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}),
-    ("Importado · Revenda varejista · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_var"}),
-    ("Importado · Clínica · SP (DIFAL)", {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "SP", "perfil": "pj_cf", "cliente": "clinica"}),
-    ("Importado · Licitação CAPAG B · órgão MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "orgao", "cliente": "licitacao", "capag": "B"}),
-    ("Importado · Hospital CEBAS · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"}),
-    ("Nacional · Hospitalar · MG", {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.18}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}),
+    ("Importado · Hospitalar · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}),
+    ("Importado · Revenda varejista · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"}, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_var"}),
+    ("Importado · Clínica · SP (DIFAL)", {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"}, {"uf": "SP", "perfil": "pj_cf", "cliente": "clinica"}),
+    ("Importado · Licitação CAPAG B · órgão MG (redutor)", {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"}, {"uf": "MG", "perfil": "orgao", "cliente": "licitacao", "capag": "B"}),
+    ("Importado · Hospital CEBAS · MG", {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"}),
+    ("Nacional Anexo IV · Hospitalar · MG", {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.18, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}),
+    ("Nacional Anexo IV · Hospital CEBAS · MG", {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.18, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"}),
     ("Nacional · Revenda atacadista · BA", {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12}, {"uf": "BA", "perfil": "pj_rev", "cliente": "rev_atac"}),
 ]
 
 ROTULOS_VALIDAR = {
     "federais.cbs": "Alíquota da CBS 2027 (11,35% em uso × 10,4% do Senado)",
     "federais.redutor_compras_gov": "Redutor de compras governamentais 2027",
-    "anexos": "Reduções da CBS por anexo da LC 214 (Anexo IV com alíquota zero para órgão público e CEBAS)",
+    "anexos": "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
     "federais.cbs_na_base_icms": "CBS na base do ICMS e do DIFAL",
     "federais.irpj": "IRPJ 1,2% sobre a receita no Lucro Real",
     "federais.csll": "CSLL 1,0% sobre a receita no Lucro Real",

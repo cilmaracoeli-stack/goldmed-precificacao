@@ -146,3 +146,4 @@ th .info{border-color:#fff;background:transparent;color:#fff}
   .grid{display:block;overflow-x:auto}
 }
 .campo select{width:100%;min-width:200px}
+.tag-gm.cinza-tag{background:var(--marinho2)}
