@@ -7,6 +7,7 @@ def test_tela_e_versoes(tmp_path, monkeypatch):
     from goldmed.app import app
     c = TestClient(app)
     assert c.get("/parametros").status_code == 200
+    assert c.get("/inicio").status_code == 200
     v = c.get("/api/parametros").json()
     v["dados"]["federais"]["cbs"] = 0.104
     assert c.post("/api/parametros", json={"dados": v["dados"], "autor": "teste", "nota": "CBS Senado"}).status_code == 200

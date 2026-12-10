@@ -27,6 +27,9 @@
       const mudou = typeof v === "number" ? Math.abs(v - orig) > 1e-9 : v !== orig;
       (el.closest(".campo") || el).classList.toggle("mudou", mudou);
     });
+    const n = document.querySelectorAll(".mudou").length;
+    const el = document.getElementById("mudancas");
+    if (el) el.textContent = n ? `${n} alteraç${n > 1 ? "ões" : "ão"} não salva${n > 1 ? "s" : ""}` : "";
     return P;
   }
   const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
@@ -93,5 +96,14 @@
   }
   $("#salvar").addEventListener("click", () => salvar(coletar(), $("#nota").value || "Ajuste de parâmetros"));
   $("#padroes").addEventListener("click", () => { if (confirm("Criar nova versão com os valores padrão?")) salvar(PADROES, "Restaurados os padrões"); });
+  // abas do formulário
+  function abrir(id) {
+    if (!document.querySelector(`.aba-pane[data-aba="${id}"]`)) return;
+    document.querySelectorAll(".aba-pane").forEach((a) => a.classList.toggle("on", a.dataset.aba === id));
+    document.querySelectorAll("#abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
+  }
+  document.querySelectorAll("#abas button").forEach((b) => b.addEventListener("click", () => { abrir(b.dataset.aba); history.replaceState(null, "", "#" + b.dataset.aba); }));
+  if (location.hash) abrir(location.hash.slice(1));
+  window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
   compor();
 })();

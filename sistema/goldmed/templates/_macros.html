@@ -1,0 +1,15 @@
+{% macro campo(path, label, valor, tipo="pct", ajuda="", casas=2) -%}
+<label class="campo{% if path in validar %} validar{% endif %}">
+  <span class="rot">{{ label }}{% if path in validar %} <em class="tag">validar com contador</em>{% endif %}</span>
+  {% if tipo == "bool" %}
+  <span class="chk"><input type="checkbox" data-path="{{ path }}" data-tipo="bool" {% if valor %}checked{% endif %}> {{ ajuda }}</span>
+  {% else %}
+  <span class="inp"><input type="number" step="any" data-path="{{ path }}" data-tipo="{{ tipo }}"
+    value="{{ ('%.4f'|format(valor*100)|float) if tipo=='pct' else valor }}">{% if tipo=="pct" %}<i>%</i>{% elif tipo=="brl" %}<i>R$</i>{% elif tipo=="dias" %}<i>dias</i>{% endif %}</span>
+  {% if ajuda %}<small>{{ ajuda }}</small>{% endif %}
+  {% endif %}
+</label>
+{%- endmacro %}
+{% macro pct(path, valor, cls="") -%}
+<input class="mini {{ cls }}" type="number" step="any" data-path="{{ path }}" data-tipo="pct" value="{{ '%.4f'|format(valor*100)|float }}">
+{%- endmacro %}

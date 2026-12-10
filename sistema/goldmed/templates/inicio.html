@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block titulo %}Início{% endblock %}
+{% block migalha %}Início{% endblock %}
+{% macro brl(x) %}{{ "{:,.2f}".format(x).replace(",", "X").replace(".", ",").replace("X", ".") }}{% endmacro %}
+{% macro pc(x, c=2) %}{{ ("{:.%df}" % c).format(x*100).replace(".", ",") }}%{% endmacro %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div><h1>Painel de precificação</h1><p class="sub">Resumo da precificação · Lucro Real com CBS · parâmetros versão nº {{ v.id }}</p></div>
+  <div class="ferr"><button class="sec" id="personalizar">Personalizar cards</button></div>
+</div>
+<div class="painel-cfg oculto" id="painelCfg">
+  <b>Cards exibidos para este perfil</b>
+  <div id="listaCards"></div>
+  <small>A escolha fica salva neste computador, separada por perfil.</small>
+</div>
+
+<div class="cards" id="cards">
+  <section class="card kpi" data-card="cbs" data-nome="CBS em uso">
+    <small>CBS em uso</small><b>{{ pc(P.federais.cbs) }}</b>
+    {% if P.federais.cbs != P.federais.cbs_referencia_senado %}<span class="chip alerta-chip">Senado: {{ pc(P.federais.cbs_referencia_senado) }}</span>{% else %}<span class="chip ok">referência do Senado</span>{% endif %}
+  </section>
+  <section class="card kpi" data-card="versao" data-nome="Versão dos parâmetros">
+    <small>Versão dos parâmetros</small><b>nº {{ v.id }}</b><span class="chip">{{ v.criado_em[:10] }} · {{ n_versoes }} versões</span>
+  </section>
+  <section class="card kpi" data-card="pend" data-nome="Pendências com o contador">
+    <small>Pendências com o contador</small><b>{{ pendencias|length }}</b><span class="chip alerta-chip">a validar</span>
+  </section>
+  <section class="card kpi" data-card="custo" data-nome="Regra de custo do importado">
+    <small>Custo do importado</small><b>US$ × {{ "%.2f"|format(P.compra.cambio)|replace('.',',') }} × {{ "%.2f"|format(P.compra.fator_importacao)|replace('.',',') }}</b><span class="chip">= {{ "%.2f"|format(P.compra.cambio*P.compra.fator_importacao)|replace('.',',') }} por US$</span>
+  </section>
+
+  <section class="card largo2" data-card="quadro" data-nome="Quadro de preços de referência">
+    <div class="card-cab"><h2>Preços de referência</h2><span class="sub">Item importado de US$ 10 FOB e item nacional de R$ 100 na NF. Marque linhas para somar.</span></div>
+    <table class="grid" id="gridRef">
+      <thead><tr><th></th><th>Cenário</th><th>Custo</th><th>Preço sem CBS</th><th>CBS</th><th>Total da nota</th><th>Markup</th><th>MC</th></tr></thead>
+      <tbody>
+      {% for nome, canal, r in cenarios %}
+      <tr data-v='{"custo":{{ r.compra.custo }},"preco":{{ r.preco_sem_cbs }},"cbs":{{ r.cbs_rs }},"total":{{ r.total_nota }},"mc":{{ r.margem_rs }}}'>
+        <td><input type="checkbox"></td>
+        <td><span class="tag-canal {{ canal }}">{{ 'IMP' if canal=='importado' else 'NAC' }}</span> {{ nome }}</td>
+        <td>{{ brl(r.compra.custo) }}</td><td><b>{{ brl(r.preco_sem_cbs) }}</b></td>
+        <td>{{ brl(r.cbs_rs) }} <small>{{ pc(r.cbs_pct) }}</small></td><td>{{ brl(r.total_nota) }}</td>
+        <td>{{ "%.2f"|format(r.markup)|replace('.',',') }}×</td><td>{{ brl(r.margem_rs) }}</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td></td><td id="totQtd">Nenhuma linha marcada</td><td id="totCusto"></td><td id="totPreco"></td><td id="totCbs"></td><td id="totTotal"></td><td></td><td id="totMc"></td></tr></tfoot>
+    </table>
+  </section>
+
+  {% set r = cenarios[0][2] %}
+  <section class="card" data-card="composicao" data-nome="Composição do preço">
+    <div class="card-cab"><h2>Para onde vai o preço</h2><span class="sub">{{ cenarios[0][0] }} · preço sem CBS R$ {{ brl(r.preco_sem_cbs) }}</span></div>
+    {% set custo_pct = 1 - r.soma_pct %}
+    <div class="barra-comp">
+      <span style="width:{{ custo_pct*100 }}%" class="c-custo" title="Custo"></span>
+      {% for p in r.partes %}<span style="width:{{ p.pct*100 }}%" class="c-{{ p.k }}" title="{{ p.nome }}"></span>{% endfor %}
+    </div>
+    <ul class="legenda">
+      <li><i class="c-custo"></i>Custo <b>{{ pc(custo_pct,1) }}</b></li>
+      {% for p in r.partes if p.pct > 0 %}<li><i class="c-{{ p.k }}"></i>{{ p.nome.split(' (')[0] }} <b>{{ pc(p.pct,1) }}</b></li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" data-card="tarefas" data-nome="Tarefas">
+    <div class="card-cab"><h2>Tarefas</h2><span class="sub">Validações pendentes com a contabilidade</span></div>
+    <ul class="tarefas" id="tarefas">
+      {% for t in pendencias %}<li><label><input type="checkbox" data-tarefa="{{ loop.index0 }}"> {{ t }}</label></li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" data-card="proximos" data-nome="Próximas etapas">
+    <div class="card-cab"><h2>Próximas etapas do sistema</h2></div>
+    <ol class="etapas">
+      <li class="feito">Parâmetros de composição do preço</li>
+      <li>Cadastro de itens a partir de propostas de fornecedores (Cirúrgica Fernandes primeiro)</li>
+      <li>Clientes: busca de CNPJ para identificar órgão público e entidade CEBAS</li>
+      <li>Tabela de preços por tipo de cliente e UF</li>
+    </ol>
+  </section>
+
+  <section class="card" data-card="historico" data-nome="Últimas alterações">
+    <div class="card-cab"><h2>Últimas alterações</h2><a href="/parametros#s8">ver todas</a></div>
+    <ul class="hist">{% for h in historico %}<li><b>nº {{ h.id }}</b> {{ h.nota }}<small>{{ h.criado_em[:16].replace('T',' ') }}{% if h.autor %} · {{ h.autor }}{% endif %}</small></li>{% endfor %}</ul>
+  </section>
+
+  <section class="card" data-card="atalhos" data-nome="Atalhos">
+    <div class="card-cab"><h2>Atalhos</h2></div>
+    <div class="atalhos">
+      <a href="/parametros#s1">CBS e LC 214</a><a href="/parametros#s2">ICMS</a><a href="/parametros#s5">Margens por tipo de cliente</a><a href="/parametros#s4">Frete por região</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/inicio.js"></script>{% endblock %}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{% endblock %} · GoldMed</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<aside class="lateral">
+  <div class="logo"><span class="selo">G</span><div><b>GoldMed</b><small>Gestão de preços</small></div></div>
+  <nav class="menu">
+    <a href="/inicio" class="{% if pagina=='inicio' %}on{% endif %}"><i>◧</i>Início</a>
+    <p>Precificação</p>
+    <a href="/parametros" class="{% if pagina=='parametros' %}on{% endif %}"><i>⚙</i>Parâmetros</a>
+    <a class="breve" title="Próxima etapa"><i>▤</i>Tabela de preços<em>em breve</em></a>
+    <p>Compras</p>
+    <a class="breve" title="Próxima etapa"><i>⇩</i>Propostas de fornecedores<em>em breve</em></a>
+    <p>Vendas</p>
+    <a class="breve" title="Próxima etapa"><i>◉</i>Clientes e CNPJ<em>em breve</em></a>
+    <p>Fiscal</p>
+    <a href="/parametros#s2"><i>%</i>Regras de ICMS</a>
+    <a href="/parametros#s1"><i>§</i>CBS e LC 214</a>
+  </nav>
+  <div class="cenario">Lucro Real com CBS<br><small>vigência jan/2027</small></div>
+</aside>
+<div class="corpo">
+  <header class="barra-sup">
+    <div class="migalha">{% block migalha %}{% endblock %}</div>
+    <div class="busca"><input placeholder="Buscar tela ou parâmetro…" id="buscaTela"></div>
+    <label class="perfil">Perfil
+      <select id="perfilUsuario"><option value="diretoria">Diretoria</option><option value="comercial">Comercial</option><option value="fiscal">Fiscal e contábil</option></select>
+    </label>
+  </header>
+  <main class="conteudo">{% block conteudo %}{% endblock %}</main>
+</div>
+<script src="/static/base.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

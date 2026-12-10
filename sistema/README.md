@@ -5,7 +5,7 @@ Cenário único: Lucro Real com CBS a partir de jan/2027. O app antigo (pasta `a
 
 ## Etapa 1 (esta): parâmetros de composição do preço
 
-Tela `/parametros` com todos os parâmetros da composição do preço de compra e de venda, versionados
+Tela inicial `/inicio` com cards configuráveis por perfil (métricas, preços de referência com totalizador, composição, tarefas) e tela `/parametros` com todos os parâmetros da composição do preço de compra e de venda, versionados
 (cada gravação cria uma nova versão com autor e nota), e um teste da composição que recalcula na hora.
 
 1. CBS e federais: CBS em uso e referência do Senado, IBS de teste, IRPJ/CSLL, reduções da LC 214 (Anexo IV 60%, Anexo XII zero para órgão público/CEBAS), redutor de compras governamentais, créditos e base do ICMS.
