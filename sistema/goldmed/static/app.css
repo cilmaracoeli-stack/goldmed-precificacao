@@ -1,24 +1,24 @@
-/* Paleta GoldMed (provisória: dourado + azul-marinho; ajustar com o manual da marca) */
+/* Paleta GoldMed Import (cores da logomarca: vermelho #ED3237 e cinza #737477) */
 :root{
-  --ouro:#B8892B;--ouro-esc:#94701F;--ouro-claro:#F5ECD7;--ouro-borda:#E8D6AA;
-  --marinho:#14213D;--marinho2:#1E2E52;--tinta:#1F2430;--cinza:#667085;--linha:#E4E7EC;--fundo:#F4F5F7;
+  --ouro:#ED3237;--ouro-esc:#C8232A;--ouro-claro:#FDECEC;--ouro-borda:#F7C5C7;
+  --marinho:#3F4043;--marinho2:#737477;--tinta:#1F2430;--cinza:#667085;--linha:#E4E7EC;--fundo:#F4F5F7;
   --verde:#2F7D4F;--alerta:#FFF6DF;--azul:#2F5AA8;
 }
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fundo);display:flex;min-height:100vh}
 a{color:var(--azul)}
 /* menu lateral */
-.lateral{width:232px;flex:none;background:var(--marinho);color:#C9D1E1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
-.logo{display:flex;gap:10px;align-items:center;padding:18px 18px 14px;border-bottom:1px solid #ffffff14}
-.selo{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#D9B25A,var(--ouro));color:var(--marinho);display:grid;place-items:center;font-weight:800;font-size:18px}
-.logo b{color:#fff;font-size:16px;display:block}.logo small{color:#9AA6BF;font-size:11.5px}
+.lateral{width:232px;flex:none;background:#fff;border-right:1px solid var(--linha);color:var(--marinho2);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.logo{display:flex;flex-direction:column;gap:4px;padding:20px 20px 14px;border-bottom:1px solid var(--linha)}.logo img{width:150px;height:auto}
+.selo-x{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#D9B25A,var(--ouro));color:var(--marinho);display:grid;place-items:center;font-weight:800;font-size:18px}
+.logo small{color:var(--marinho2);font-size:11.5px;letter-spacing:.04em}
 .menu{padding:10px 10px;flex:1;overflow:auto}
-.menu p{margin:14px 10px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#7E8AA6}
-.menu a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#D5DBE7;text-decoration:none;font-size:13.5px;cursor:pointer}
-.menu a i{font-style:normal;width:18px;text-align:center;color:#8E9AB4}
-.menu a:hover{background:#ffffff0f}.menu a.on{background:var(--ouro);color:#fff}.menu a.on i{color:#fff}
-.menu a.breve{opacity:.55;cursor:default}.menu a em{margin-left:auto;font-style:normal;font-size:10px;background:#ffffff1a;padding:1px 6px;border-radius:8px}
-.cenario{margin:12px;padding:10px 12px;border:1px solid #ffffff26;border-radius:8px;color:#fff;font-size:12.5px}.cenario small{color:#9AA6BF}
+.menu p{margin:14px 10px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#9A9B9E}
+.menu a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--marinho);text-decoration:none;font-size:13.5px;cursor:pointer;border-left:3px solid transparent}
+.menu a i{font-style:normal;width:18px;text-align:center;color:var(--marinho2)}
+.menu a:hover{background:var(--fundo)}.menu a.on{background:var(--ouro-claro);color:var(--ouro-esc);font-weight:600;border-left-color:var(--ouro);border-radius:0 7px 7px 0}.menu a.on i{color:var(--ouro)}
+.menu a.breve{opacity:.55;cursor:default}.menu a em{margin-left:auto;font-style:normal;font-size:10px;background:var(--fundo);padding:1px 6px;border-radius:8px}
+.cenario{margin:12px;padding:10px 12px;border:1px solid var(--ouro-borda);background:var(--ouro-claro);border-radius:8px;color:var(--ouro-esc);font-weight:600;font-size:12.5px}.cenario small{color:var(--marinho2);font-weight:400}
 /* área principal */
 .corpo{flex:1;min-width:0;display:flex;flex-direction:column}
 .barra-sup{display:flex;align-items:center;gap:16px;padding:10px 24px;background:#fff;border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:5}
@@ -50,13 +50,13 @@ h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ci
 .grid{width:100%;border-collapse:collapse;font-size:13px}
 .grid th{background:var(--marinho);color:#fff;font-weight:600;font-size:12px;text-align:right;padding:8px 10px}.grid th:nth-child(2){text-align:left}.grid th:first-child{width:28px}
 .grid td{padding:7px 10px;border-bottom:1px solid var(--linha);text-align:right;white-space:nowrap}.grid td:nth-child(2){text-align:left}
-.grid tbody tr:nth-child(even){background:#FAFBFC}.grid tbody tr:hover{background:var(--ouro-claro)}.grid tbody tr.sel{background:#FBF3DF}
+.grid tbody tr:nth-child(even){background:#FAFBFC}.grid tbody tr:hover{background:var(--ouro-claro)}.grid tbody tr.sel{background:#FEF4F4}
 .grid td small{color:var(--cinza)}
 .grid tfoot td{background:var(--ouro-claro);font-weight:700;border-top:2px solid var(--ouro);color:var(--marinho)}
-.tag-canal{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:4px}.tag-canal.importado{background:var(--ouro-claro);color:var(--ouro-esc)}.tag-canal.nacional{background:#E6ECF7;color:var(--azul)}
+.tag-canal{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:4px}.tag-canal.importado{background:var(--ouro-claro);color:var(--ouro-esc)}.tag-canal.nacional{background:#ECECED;color:var(--marinho)}
 .barra-comp{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:8px 0 12px}
 .legenda{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:12.5px}.legenda li{display:flex;align-items:center;gap:6px}.legenda b{margin-left:auto}.legenda i{width:10px;height:10px;border-radius:3px;flex:none}
-.c-custo{background:var(--marinho)}.c-icms{background:#4F6BA8}.c-irpj{background:#8C9BB8}.c-csll{background:#B5C0D4}.c-com{background:#C9772E}.c-frete{background:#8E6BB8}.c-fin{background:#3F9C8A}.c-risco{background:#C0504D}.c-outras{background:#A0A4AB}.c-mc{background:var(--ouro)}
+.c-custo{background:var(--marinho)}.c-icms{background:#737477}.c-irpj{background:#A3A4A7}.c-csll{background:#C9CACC}.c-com{background:#E8913A}.c-frete{background:#4F7CAC}.c-fin{background:#3F9C8A}.c-risco{background:#8E3B46}.c-outras{background:#DDDEE0}.c-mc{background:var(--ouro)}.c-custo{background:var(--marinho)}
 .tarefas,.hist{list-style:none;padding:0;margin:0}.tarefas li{padding:7px 0;border-bottom:1px solid var(--linha);font-size:13px}.tarefas li.feito{color:var(--cinza);text-decoration:line-through}
 .hist li{padding:6px 0;border-bottom:1px solid var(--linha);font-size:13px}.hist small{display:block;color:var(--cinza);font-size:11.5px}
 .etapas{margin:0;padding-left:20px;font-size:13px}.etapas li{padding:4px 0}.etapas li.feito{color:var(--verde);font-weight:600}.etapas li.feito::after{content:" ✓"}

@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}{% endblock %} · GoldMed</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/logo-goldmed.png">
 </head>
 <body>
 <aside class="lateral">
-  <div class="logo"><span class="selo">G</span><div><b>GoldMed</b><small>Gestão de preços</small></div></div>
+  <div class="logo"><img src="/static/logo-goldmed.png" alt="GoldMed Import"><small>Gestão de preços</small></div>
   <nav class="menu">
     <a href="/inicio" class="{% if pagina=='inicio' %}on{% endif %}"><i>◧</i>Início</a>
     <p>Precificação</p>
