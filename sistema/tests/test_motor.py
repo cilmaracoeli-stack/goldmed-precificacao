@@ -113,9 +113,9 @@ def test_st_guia_nacional_soma_fora_do_divisor_so_em_mg():
 def test_cambio_media_ptax_mais_22_e_reserva_manual():
     p = P(); p["compra"]["ptax"] = {"media": 5.40, "n": 21, "dias": 30, "inicio": "2026-11-10", "fim": "2026-12-10", "ultima": 5.5, "consultado_em": "2026-12-10"}
     v, origem = motor.cambio_efetivo(p)
-    assert v == pytest.approx(5.40 * 1.22) and "PTAX" in origem
+    assert v == pytest.approx(5.40 * 1.10) and "PTAX" in origem
     c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
-    assert c["custo"] == pytest.approx(10 * 5.40 * 1.22 * 1.56)
+    assert c["custo"] == pytest.approx(10 * 5.40 * 1.10 * 1.56)
     p["compra"]["ptax"] = None
     assert motor.cambio_efetivo(p)[0] == 6.00
 
@@ -144,6 +144,6 @@ def test_buscar_ptax_calcula_media():
 def test_dois_cambios_e_custo_alternativo():
     p = P(); p["compra"]["ptax"] = {"media": 5.7045, "n": 22, "dias": 30, "inicio": "2026-11-10", "fim": "2026-12-10", "ultima": 5.7344, "consultado_em": "2026-12-10"}
     cs = motor.cambios(p)
-    assert cs["em_uso"] == "auto" and cs["auto"] == pytest.approx(5.7045 * 1.22) and cs["manual"] == 6.0
+    assert cs["em_uso"] == "auto" and cs["auto"] == pytest.approx(5.7045 * 1.10) and cs["manual"] == 6.0
     c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
     assert c["alternativa"]["tipo"] == "manual" and c["alternativa"]["custo"] == pytest.approx(10 * 6 * 1.56)

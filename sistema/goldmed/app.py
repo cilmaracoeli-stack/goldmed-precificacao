@@ -37,11 +37,39 @@ def _ptax(P, forcar=False):
     return P
 
 
+MIGRACOES = [
+    # (id, função que altera os dados, nota do histórico)
+    ("cambio_acrescimo_10", lambda d: d["compra"].__setitem__("cambio_acrescimo", 0.10),
+     "Acréscimo sobre a média do dólar corrigido de 22% para 10% (decisão da Cilmara, 10/12/2026)"),
+]
+
+
+def _migrar(v):
+    """Aplica uma única vez as correções de premissas, gravando nova versão no histórico."""
+    feitas = v["dados"].setdefault("_migracoes", [])
+    novas = [(i, f, n) for (i, f, n) in MIGRACOES if i not in feitas]
+    if not novas:
+        return v
+    dados = v["dados"]
+    for i, f, n in novas:
+        if i == "cambio_acrescimo_10" and dados.get("compra", {}).get("cambio_acrescimo", 0.10) != 0.22:
+            feitas.append(i)  # valor já diferente de 22%: nada a corrigir
+            continue
+        f(dados)
+        feitas.append(i)
+        banco.salvar(dados, "sistema", n)
+    return banco.atual()
+
+
 def _vigente():
     v = banco.atual()
     if v is None:
-        banco.salvar(padroes(), "sistema", "Parâmetros iniciais (padrões informados em dez/2026)")
+        inicial = padroes()
+        inicial["_migracoes"] = [m[0] for m in MIGRACOES]  # padrões já estão corrigidos
+        banco.salvar(inicial, "sistema", "Parâmetros iniciais (padrões informados em dez/2026)")
         v = banco.atual()
+    completar(v["dados"])
+    v = _migrar(v)
     completar(v["dados"])
     _ptax(v["dados"])
     return v

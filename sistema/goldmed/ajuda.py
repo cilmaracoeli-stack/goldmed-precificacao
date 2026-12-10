@@ -27,7 +27,7 @@ CAMPOS = {
     "icms.mva_padrao_mg": "Margem usada para calcular a ST do importado direto sujeito à ST, vendido em MG para revenda ou PF, enquanto não houver MVA por NCM. A ST é destacada na nota e entra no preço final. PJ consumidor final não paga ST.",
     "compra.cambio": "Valor manual do dólar. É usado quando o modo é 'manual' ou quando o sistema não consegue consultar o Banco Central (sem internet).",
     "compra.cambio_modo": "Automático: o sistema consulta a PTAX venda do Banco Central uma vez por dia, tira a média dos últimos dias e soma o acréscimo. Manual: usa o valor digitado.",
-    "compra.cambio_acrescimo": "Percentual somado à média do dólar para cobrir a variação cambial (hedge). Decisão de 10/12/2026: 22%.",
+    "compra.cambio_acrescimo": "Percentual somado à média do dólar para cobrir a variação cambial (hedge). Decisão de 10/12/2026: 10%.",
     "compra.cambio_dias": "Quantos dias corridos entram na média do dólar. Decisão de 10/12/2026: 30 dias.",
     "compra.fator_importacao": "Multiplicador que cobre frete internacional, seguro, impostos e despesas de nacionalização. Ex.: US$ 10 × 6,00 × 1,56 = R$ 93,60 de custo.",
     "compra.ipi_no_custo": "Marcado: o IPI pago na compra de fornecedor nacional soma no custo.",

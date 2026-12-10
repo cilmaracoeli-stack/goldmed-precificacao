@@ -14,3 +14,18 @@ def test_tela_e_versoes(tmp_path, monkeypatch):
     assert c.get("/api/parametros").json()["dados"]["federais"]["cbs"] == 0.104
     r = c.post("/api/compor", json={"item": {"canal": "importado", "fob_usd": 10}, "venda": {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}})
     assert r.json()["cbs_pct"] == 0.104
+
+
+def test_migracao_acrescimo_22_para_10(tmp_path, monkeypatch):
+    from goldmed import banco
+    from goldmed.padroes import padroes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "m.db"))
+    antigo = padroes(); antigo["compra"]["cambio_acrescimo"] = 0.22
+    banco.salvar(antigo, "Cilmara", "versão anterior")
+    from goldmed.app import app
+    c = TestClient(app)
+    v = c.get("/api/parametros").json()
+    assert v["dados"]["compra"]["cambio_acrescimo"] == 0.10 and "22% para 10%" in v["nota"]
+    assert len(banco.historico()) == 2
+    c.get("/api/parametros")
+    assert len(banco.historico()) == 2  # só uma vez

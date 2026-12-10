@@ -80,7 +80,7 @@ PADROES = {
     "compra": {
         "cambio_modo": "auto",      # 'auto' = média PTAX venda × (1 + acréscimo); 'manual' = valor abaixo
         "cambio_dias": 30,
-        "cambio_acrescimo": 0.22,   # decisão da Cilmara 10/12/2026
+        "cambio_acrescimo": 0.10,   # decisão da Cilmara 10/12/2026 (corrigido de 22% para 10%)
         "cambio": 6.00,             # valor manual (usado também se a cotação não puder ser consultada)
         "fator_importacao": 1.56,
         "ipi_no_custo": True,
