@@ -41,6 +41,8 @@ MIGRACOES = [
     # (id, função que altera os dados, nota do histórico)
     ("cambio_acrescimo_10", lambda d: d["compra"].__setitem__("cambio_acrescimo", 0.10),
      "Acréscimo sobre a média do dólar corrigido de 22% para 10% (decisão da Cilmara, 10/12/2026)"),
+    ("fator_composto", lambda d: d["compra"].update({"fator_modo": "soma", "fator_cambio_logistica": 0.22, "fator_cbs": 0.104, "fator_operacional": 0.20}),
+     "Fator de importação passa a ser composto: 22% câmbio/logística + 10,40% CBS + 20% custos operacionais (decisão da Cilmara, 10/12/2026)"),
 ]
 
 
@@ -114,7 +116,7 @@ def tela_inicio(request: Request):
             pass
     hist = banco.historico(8)
     return tpl.TemplateResponse(request, "inicio.html", {
-        "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cambios": motor.cambios(P), "cenarios": cenarios, "historico": hist,
+        "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cambios": motor.cambios(P), "fator": motor.fator_importacao(P), "cenarios": cenarios, "historico": hist,
         "pendencias": [ROTULOS_VALIDAR[k] for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR],
         "n_versoes": len(banco.historico(1000)),
     })
@@ -126,6 +128,7 @@ def tela_parametros(request: Request):
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), 
+        "fator_soma": motor.fator_importacao(v["dados"], "soma"), 
         "cambio_atual": motor.cambio_efetivo(v["dados"]), "cambios": motor.cambios(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
         "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS, "colunas_frete": ajuda.COLUNAS_FRETE,
     })

@@ -160,5 +160,13 @@
     document.querySelectorAll(".cambio-op").forEach((x) => x.classList.toggle("escolhido", x === q));
     agenda();
   }));
+  // fator de importação: mostra na hora a soma dos percentuais
+  function fatores() {
+    const v = (k) => { const el = document.querySelector(`[data-path="compra.${k}"]`); return el ? (parseFloat(el.value) || 0) / 100 : 0; };
+    const fs = document.getElementById("fatorSoma"); if (!fs) return;
+    const f = 1 + v("fator_cambio_logistica") + v("fator_cbs") + v("fator_operacional");
+    fs.textContent = f.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  }
+  document.addEventListener("input", fatores); document.addEventListener("change", fatores);
   compor();
 })();

@@ -72,6 +72,28 @@ def cambio_efetivo(P):
     return c["cambio"], "Valor manual"
 
 
+FATOR_PARTES = [
+    ("fator_cambio_logistica", "Câmbio, juros e hedge, fretes e despesas aduaneiras"),
+    ("fator_cbs", "CBS da importação"),
+    ("fator_operacional", "Custos operacionais da empresa"),
+]
+
+
+def fator_importacao(P, modo=None):
+    """Fator de importação composto pelos três percentuais (somados ou multiplicados)."""
+    c = P["compra"]
+    if "fator_cambio_logistica" not in c:
+        return c["fator_importacao"]
+    modo = modo or c.get("fator_modo", "soma")
+    ps = [c[k] for k, _ in FATOR_PARTES]
+    if modo == "multiplica":
+        f = 1.0
+        for x in ps:
+            f *= (1 + x)
+        return f
+    return 1 + sum(ps)
+
+
 def cambios(P):
     """Os dois câmbios lado a lado: automático (PTAX + acréscimo) e manual (reserva), e qual está em uso."""
     c = P["compra"]
@@ -106,18 +128,20 @@ def custo_compra(P, item, enquadramento="geral"):
     if item["canal"] == "importado":
         fob = float(item.get("fob_usd") or 0)
         cambio, origem = cambio_efetivo(P)
-        custo = fob * cambio * c["fator_importacao"]
+        fator = fator_importacao(P)
+        custo = fob * cambio * fator
         linhas += [
             ("FOB (US$)", fob, "usd"),
             (f"Câmbio · {origem}", cambio, "num"),
-            ("Fator de importação (hedge + nacionalização)", c["fator_importacao"], "num"),
+            *[(f"  {n} ({c[k]*100:.2f}%)".replace(".", ","), fob * cambio * c[k], "brl") for k, n in FATOR_PARTES if k in c and c.get("fator_modo", "soma") == "soma"],
+            (f"Fator de importação ({'soma' if c.get('fator_modo', 'soma') == 'soma' else 'multiplicação'} dos percentuais)", fator, "num"),
             ("Custo de entrada", custo, "brl"),
         ]
         cs = cambios(P)
         outro = "manual" if cs["em_uso"] == "auto" else "auto"
         alternativa = None
         if cs[outro]:
-            alternativa = {"tipo": outro, "cambio": cs[outro], "custo": fob * cs[outro] * c["fator_importacao"]}
+            alternativa = {"tipo": outro, "cambio": cs[outro], "custo": fob * cs[outro] * fator}
         return {"custo": custo, "st": 0.0, "credito_cbs": 0.0, "linhas": linhas, "alternativa": alternativa,
                 "nota": "CBS e ICMS da importação: crédito só contábil, não reduz o custo (regime especial, sem ICMS na entrada)."}
     nf = float(item.get("nf_valor") or 0)

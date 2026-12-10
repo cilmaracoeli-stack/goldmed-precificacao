@@ -162,3 +162,4 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .selo-uso{position:absolute;top:10px;right:12px;font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:var(--ouro);padding:2px 8px;border-radius:8px}
 .alt-cambio{font-size:12.5px;background:#F7F7F8;border-left:3px solid var(--marinho2);padding:6px 10px;margin:6px 0;border-radius:0 6px 6px 0}
 .dois-cambios{display:block;margin-top:6px;color:var(--cinza);font-size:11.5px}
+.fatores{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.fatores div{border:1px solid var(--linha);border-radius:8px;padding:8px 14px;min-width:140px}.fatores div.em-uso{border:2px solid var(--ouro);background:var(--ouro-claro)}.fatores small{display:block;color:var(--cinza);font-size:12px}.fatores b{font-size:18px;color:var(--marinho)}

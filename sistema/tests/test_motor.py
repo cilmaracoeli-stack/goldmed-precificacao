@@ -9,7 +9,7 @@ def P():
 
 def test_custo_importado_regra_padrao():
     c = motor.custo_compra(P(), {"canal": "importado", "fob_usd": 10})
-    assert c["custo"] == pytest.approx(10 * 6.50 * 1.56)
+    assert c["custo"] == pytest.approx(10 * 6.50 * 1.524)
 
 
 def test_custo_nacional_tira_credito_icms_e_nao_soma_cbs():
@@ -24,7 +24,7 @@ def test_importado_mg_usa_icms_efetivo_14_e_cbs_anexo_iv():
     cbs = 0.1135 * 0.4
     soma = 0.14 * (1 + cbs) + 0.022 + 0.05 + 0.06 + 2 * 0.015 + 0.005 + 0.26
     assert d["cbs_pct"] == pytest.approx(cbs)
-    assert d["preco_sem_cbs"] == pytest.approx(101.4 / (1 - soma))
+    assert d["preco_sem_cbs"] == pytest.approx(99.06 / (1 - soma))
     assert d["icms_destacado_pct"] == 0.18
 
 
@@ -115,7 +115,7 @@ def test_cambio_media_ptax_mais_22_e_reserva_manual():
     v, origem = motor.cambio_efetivo(p)
     assert v == pytest.approx(5.40 * 1.10) and "PTAX" in origem
     c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
-    assert c["custo"] == pytest.approx(10 * 5.40 * 1.10 * 1.56)
+    assert c["custo"] == pytest.approx(10 * 5.40 * 1.10 * 1.524)
     p["compra"]["ptax"] = None
     assert motor.cambio_efetivo(p)[0] == 6.50
 
@@ -146,4 +146,13 @@ def test_dois_cambios_e_custo_alternativo():
     cs = motor.cambios(p)
     assert cs["em_uso"] == "auto" and cs["auto"] == pytest.approx(5.7045 * 1.10) and cs["manual"] == 6.5
     c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
-    assert c["alternativa"]["tipo"] == "manual" and c["alternativa"]["custo"] == pytest.approx(10 * 6.5 * 1.56)
+    assert c["alternativa"]["tipo"] == "manual" and c["alternativa"]["custo"] == pytest.approx(10 * 6.5 * 1.524)
+
+
+def test_fator_importacao_soma_dos_percentuais():
+    p = P()
+    assert motor.fator_importacao(p) == pytest.approx(1.524)
+    p["compra"]["fator_operacional"] = 0.15
+    assert motor.fator_importacao(p) == pytest.approx(1.474)
+    c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
+    assert c["custo"] == pytest.approx(10 * motor.cambio_efetivo(p)[0] * 1.474)

@@ -82,7 +82,11 @@ PADROES = {
         "cambio_dias": 30,
         "cambio_acrescimo": 0.10,   # decisão da Cilmara 10/12/2026 (corrigido de 22% para 10%)
         "cambio": 6.50,             # valor manual (usado também se a cotação não puder ser consultada)
-        "fator_importacao": 1.56,
+        "fator_importacao": 1.56,   # antigo fator fixo; substituído pela composição abaixo (10/12/2026)
+        "fator_modo": "soma",       # 'soma' = 1 + soma dos percentuais; 'multiplica' = (1+a) × (1+b) × (1+c)
+        "fator_cambio_logistica": 0.22,  # câmbio, juros e hedge, frete nacional e internacional, despesas aduaneiras
+        "fator_cbs": 0.104,              # CBS da importação
+        "fator_operacional": 0.20,       # custos operacionais da empresa
         "ipi_no_custo": True,
         "st_nacional_so_mg": True,       # ST paga por guia entra no preço só em vendas dentro de MG
         "frete_compra_nacional": 0.0,   # padrão para fornecedores sem regra própria

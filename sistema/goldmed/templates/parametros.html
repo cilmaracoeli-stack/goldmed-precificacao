@@ -113,7 +113,7 @@
     <h2><span>3</span> Composição do custo de compra</h2>
     {{ m.intro("s3") }}
     <h3>Importação direta</h3>
-    <p class="formula">Custo = FOB US$ × câmbio × fator de importação<br>Câmbio = média da PTAX venda dos últimos {{ P.compra.cambio_dias }} dias + {{ '%.0f'|format(P.compra.cambio_acrescimo*100) }}%</p>
+    <p class="formula">Custo = FOB US$ × câmbio × fator de importação (composto abaixo)<br>Câmbio = média da PTAX venda dos últimos {{ P.compra.cambio_dias }} dias + {{ '%.0f'|format(P.compra.cambio_acrescimo*100) }}%</p>
     {% set pt = P.compra.ptax %}
     {% set cs = cambios %}
     <div class="cambios">
@@ -144,7 +144,17 @@
       {{ m.campo("compra.cambio_dias", "Dias na média", P.compra.cambio_dias, "num") }}
       {{ m.campo("compra.cambio_acrescimo", "Acréscimo sobre a média", P.compra.cambio_acrescimo) }}
       {{ m.campo("compra.cambio", "Câmbio manual (reserva)", P.compra.cambio, "num") }}
-      {{ m.campo("compra.fator_importacao", "Fator de importação", P.compra.fator_importacao, "num", "Cobre a nacionalização") }}
+    </div>
+    <h3>Fator de importação</h3>
+    <p class="formula">Fator = 1 + câmbio/logística + CBS + custos operacionais (os percentuais se somam)<br>Custo em R$ = FOB US$ × câmbio × fator</p>
+    <div class="cols3">
+      {{ m.campo("compra.fator_cambio_logistica", "Câmbio, juros, hedge, fretes e despesas aduaneiras", P.compra.fator_cambio_logistica) }}
+      {{ m.campo("compra.fator_cbs", "CBS da importação", P.compra.fator_cbs) }}
+      {{ m.campo("compra.fator_operacional", "Custos operacionais da empresa", P.compra.fator_operacional) }}
+    </div>
+    <div class="fatores" id="fatores">
+      <div class="em-uso"><small>Fator em uso</small><b id="fatorSoma">{{ '%.4f'|format(fator_soma)|replace('.',',') }}</b></div>
+      <div><small>Fator antigo (fixo), só para comparar</small><b>1,5600</b></div>
     </div>
 
     <h3>Fornecedor nacional</h3>

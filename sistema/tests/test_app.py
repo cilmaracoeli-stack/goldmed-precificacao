@@ -25,7 +25,8 @@ def test_migracao_acrescimo_22_para_10(tmp_path, monkeypatch):
     from goldmed.app import app
     c = TestClient(app)
     v = c.get("/api/parametros").json()
-    assert v["dados"]["compra"]["cambio_acrescimo"] == 0.10 and "22% para 10%" in v["nota"]
-    assert len(banco.historico()) == 2
+    assert v["dados"]["compra"]["cambio_acrescimo"] == 0.10 
+    assert v["dados"]["compra"]["fator_cambio_logistica"] == 0.22 and v["dados"]["compra"]["fator_operacional"] == 0.20
+    assert len(banco.historico()) == 3  # versão antiga + 2 migrações
     c.get("/api/parametros")
-    assert len(banco.historico()) == 2  # só uma vez
+    assert len(banco.historico()) == 3  # só uma vez
