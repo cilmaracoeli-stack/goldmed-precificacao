@@ -114,3 +114,35 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .sim h3 small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:4px}
 .card-cab .info{margin-left:4px}
 .anexos td.lei{font-size:12px;color:var(--cinza)}.anexos tr.destaque td{background:var(--ouro-claro)!important}.tag-gm{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:var(--ouro);padding:1px 6px;border-radius:8px;margin-left:4px}.cinza{color:var(--cinza)}
+
+/* ---- layout responsivo (notebook 1280–1366 px, com ou sem zoom de 125%) ---- */
+.params,.sim,.card,.aba-pane{min-width:0}
+.grade{grid-template-columns:minmax(0,1fr) 360px}
+.cols3{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.cols4{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.cols2{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.dois{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.inp input{width:100px;min-width:0}
+.rolagem{overflow-x:auto;max-width:100%}
+.aba-pane .tab{display:block;overflow-x:auto}
+.aba-pane .tab.larga{display:table}
+/* teste da composição: um campo por linha, texto inteiro nas listas */
+.sim .f2{grid-template-columns:1fr}
+.sim .f2.par{grid-template-columns:1fr 1fr}
+.sim select{white-space:normal;text-overflow:clip}
+.ver-teste{display:none}
+@media (max-width:1279px){
+  .grade{grid-template-columns:minmax(0,1fr)}
+  .sim .fixo{position:static;max-height:none}
+  .sim .f2,.sim .f2.par{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+  .ver-teste{display:inline-block;margin-left:auto;border-color:var(--ouro);color:var(--ouro-esc);font-weight:600}
+  .mudancas{margin-left:12px}
+}
+@media (max-width:1100px){
+  .lateral{width:196px}.logo img{width:130px}
+  .conteudo{padding:16px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards .largo2,.cards section:not(.kpi):not(.largo2){grid-column:span 2}
+  .grid{display:block;overflow-x:auto}
+}
+.campo select{width:100%;min-width:200px}

@@ -113,9 +113,9 @@
   function abrir(id) {
     if (!document.querySelector(`.aba-pane[data-aba="${id}"]`)) return;
     document.querySelectorAll(".aba-pane").forEach((a) => a.classList.toggle("on", a.dataset.aba === id));
-    document.querySelectorAll("#abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
+    document.querySelectorAll("#abas button[data-aba]").forEach((b) => b.classList.toggle("on", b.dataset.aba === id));
   }
-  document.querySelectorAll("#abas button").forEach((b) => b.addEventListener("click", () => { abrir(b.dataset.aba); history.replaceState(null, "", "#" + b.dataset.aba); }));
+  document.querySelectorAll("#abas button[data-aba]").forEach((b) => b.addEventListener("click", () => { abrir(b.dataset.aba); history.replaceState(null, "", "#" + b.dataset.aba); }));
   if (location.hash) abrir(location.hash.slice(1));
   window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
   compor();

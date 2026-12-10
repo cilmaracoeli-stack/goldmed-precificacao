@@ -27,7 +27,7 @@
   <ol>
     <li><b>Escolha uma aba</b> (CBS, ICMS, custo de compra…). Cada aba começa com uma explicação do que ela controla.</li>
     <li><b>Altere o valor</b> no campo. Passe o mouse ou clique no <span class="info falso">i</span> ao lado do nome para ver o que o campo faz e um exemplo. Campos alterados ficam com borda vermelha.</li>
-    <li><b>Confira o efeito</b> no quadro "Teste da composição", à direita: ele recalcula o preço na hora, antes de salvar.</li>
+    <li><b>Confira o efeito</b> no quadro "Teste da composição", à direita (em telas menores ele fica abaixo, no botão "Ver teste da composição"): ele recalcula o preço na hora, antes de salvar.</li>
     <li><b>Salve</b>: escreva seu nome e o que mudou, e clique em "Salvar nova versão". Nada muda na tabela até salvar, e as versões anteriores ficam no Histórico.</li>
   </ol>
   <p>Campos com fundo amarelo e a etiqueta <em class="tag">validar com contador</em> são premissas que ainda dependem da contabilidade.</p>
@@ -39,6 +39,7 @@
     <button data-aba="s4">Despesas e frete</button><button data-aba="s5">Tipos de cliente</button><button data-aba="s6">Destinatário</button>
     <button data-aba="s7">ICMS por UF</button><button data-aba="s8">Histórico</button>
     <span class="mudancas" id="mudancas"></span>
+    <button type="button" class="ver-teste" onclick="document.getElementById('teste').scrollIntoView({behavior:'smooth'})" title="Nesta largura de tela o teste fica abaixo dos parâmetros">Ver teste da composição ↓</button>
   </nav>
   <article id="s1" class="card aba-pane on" data-aba="s1">
     <h2><span>1</span> CBS e tributos federais</h2>
@@ -210,13 +211,13 @@
     </table>
   </article>
 </section>
-<aside class="sim">
+<aside class="sim" id="teste">
   <div class="card fixo">
     <h2>Teste da composição</h2>
     <p class="exp">Simule um produto para ver como os parâmetros formam o preço. Preencha o custo e escolha o cliente: o resultado muda na hora, mesmo antes de salvar. Este teste não grava nada.</p>
     <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
     <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label></div>
-    <div class="f2 oculto" id="fNac">
+    <div class="f2 par oculto" id="fNac">
       <label>Valor do produto na NF, sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
       <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
       <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>
