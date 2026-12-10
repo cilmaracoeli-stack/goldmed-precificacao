@@ -36,7 +36,7 @@ button.sec{border-color:var(--marinho);color:var(--marinho)}
 .alerta.feito{opacity:.5}
 .card{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:16px 18px;box-shadow:0 1px 2px #1018280a}
 .card h2{font-size:15px;margin:0 0 6px;color:var(--marinho);display:flex;align-items:center;gap:8px}
-.card h2 span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--ouro-claro);color:var(--ouro-esc);font-size:12px}
+.card h2 > span:not(.explica){display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--ouro-claro);color:var(--ouro-esc);font-size:12px}
 h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--cinza);margin:18px 0 8px;padding-bottom:4px;border-bottom:1px dashed var(--linha)}
 .oculto{display:none!important}
 /* tela inicial: cards */
@@ -102,8 +102,9 @@ details summary{cursor:pointer;color:var(--cinza);font-size:12.5px;margin:6px 0}
 .info{display:inline-grid;place-items:center;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--marinho2);background:#fff;color:var(--marinho2);font:italic 700 11px/1 Georgia,serif;cursor:help;vertical-align:middle;margin-left:2px}
 .info:hover,.info.falso{background:var(--marinho);color:#fff;border-color:var(--marinho)}.info.falso{display:inline-grid;cursor:default}
 th .info{border-color:#fff;background:transparent;color:#fff}
-.explica{display:none;position:absolute;z-index:20;max-width:320px;margin-top:22px;padding:9px 11px;background:var(--marinho);color:#fff;font-size:12px;font-weight:400;line-height:1.45;border-radius:8px;box-shadow:0 6px 18px #0003;text-transform:none;letter-spacing:0;white-space:normal;text-align:left}
+.explica{display:none;position:fixed;z-index:1000;width:320px;max-width:calc(100vw - 24px);height:auto;padding:9px 11px;background:var(--marinho);color:#fff;font-size:12px;font-weight:400;line-height:1.45;border-radius:8px;box-shadow:0 6px 18px #0003;text-transform:none;letter-spacing:0;white-space:normal;text-align:left}
 .explica.on{display:block}
+.explica,.card h2 .explica,th .explica{background:var(--marinho)!important;color:#fff!important;font-size:12.5px!important;font-weight:400!important;font-style:normal;border-radius:8px}
 .campo,.tab th{position:relative}
 .intro{background:#F7F7F8;border-left:3px solid var(--marinho2);padding:8px 12px;border-radius:0 6px 6px 0;margin:6px 0 10px;font-size:13px;color:var(--marinho)}
 .guia{background:#fff;border:1px solid var(--linha);border-left:4px solid var(--ouro);border-radius:8px;padding:10px 16px;margin-bottom:14px}
