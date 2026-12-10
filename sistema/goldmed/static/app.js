@@ -16,14 +16,17 @@
   function pega(obj, path) { return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj); }
   function poe(obj, path, v) {
     const ks = path.split("."); let o = obj;
-    ks.slice(0, -1).forEach((k) => { o = o[k]; });
+    ks.slice(0, -1).forEach((k, i) => { if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; });
     o[ks[ks.length - 1]] = v;
   }
   function coletar() {
     const P = JSON.parse(JSON.stringify(ATUAIS));
+    // a tabela de frete por fornecedor é montada só com as linhas que estão na tela
+    P.compra.fornecedores_frete = [];
     document.querySelectorAll("[data-path]").forEach((el) => {
       const v = ler(el); poe(P, el.dataset.path, v);
       const orig = pega(ATUAIS, el.dataset.path);
+      if (orig === undefined) { (el.closest(".campo") || el).classList.add("mudou"); return; }
       const mudou = typeof v === "number" ? Math.abs(v - orig) > 1e-9 : v !== orig;
       (el.closest(".campo") || el).classList.toggle("mudou", mudou);
     });
@@ -39,6 +42,7 @@
   async function compor() {
     const P = coletar();
     const item = { canal, enquadramento: $("#enq").value };
+    if (canal !== "importado") item.fornecedor = $("#fornecedor").value;
     if (canal === "importado") { item.fob_usd = num("#fob"); item.st_sujeito = $("#stSuj").checked; }
     else {
       item.nf_valor = num("#nf"); item.ipi = num("#ipi") || 0; item.st_guia = num("#stc") || 0;
@@ -117,5 +121,34 @@
   document.querySelectorAll("#abas button[data-aba]").forEach((b) => b.addEventListener("click", () => { abrir(b.dataset.aba); history.replaceState(null, "", "#" + b.dataset.aba); }));
   if (location.hash) abrir(location.hash.slice(1));
   window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
+  // frete por fornecedor: adicionar e remover linhas
+  const tab = document.getElementById("tabFrete");
+  function renumerar() {
+    [...tab.querySelectorAll("tr[data-linha]")].forEach((tr, i) => {
+      tr.dataset.linha = i;
+      tr.querySelectorAll("[data-path]").forEach((el) => { el.dataset.path = el.dataset.path.replace(/fornecedores_frete\.\d+/, "fornecedores_frete." + i); });
+    });
+  }
+  if (tab) {
+    tab.addEventListener("click", (e) => { const b = e.target.closest(".remover"); if (!b) return; b.closest("tr").remove(); renumerar(); marcarRemocao(); agenda(); });
+    document.getElementById("addFornecedor").addEventListener("click", () => {
+      const modelo = tab.querySelector("tr[data-linha]");
+      const tr = modelo.cloneNode(true);
+      tr.querySelector("input.texto").value = ""; tr.querySelector("input.texto").placeholder = "Nome do fornecedor";
+      tr.querySelector("select").value = "pct"; tr.querySelector("input.mini").value = 0;
+      tab.appendChild(tr); renumerar(); tr.querySelector("input.texto").focus(); agenda();
+    });
+  }
+  function marcarRemocao() { const n = tab.querySelectorAll("tr[data-linha]").length; document.getElementById("addFornecedor").classList.toggle("mudou", n !== ATUAIS.compra.fornecedores_frete.length); }
+  // atualizar a cotação do dólar
+  const bc = document.getElementById("atualizarCambio");
+  if (bc) bc.addEventListener("click", async () => {
+    bc.disabled = true; bc.textContent = "Consultando o Banco Central…";
+    const r = await fetch("/api/cambio/atualizar", { method: "POST" }); const d = await r.json();
+    bc.disabled = false; bc.textContent = "Atualizar cotação agora";
+    if (d.erro) { msg(d.erro, "erro"); return; }
+    msg(`Cotação atualizada: média PTAX R$ ${d.ptax.media.toLocaleString("pt-BR", { minimumFractionDigits: 4 })}. Câmbio em uso: R$ ${d.cambio.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}.`, "ok");
+    setTimeout(() => { location.hash = "s3"; location.reload(); }, 1200);
+  });
   compor();
 })();

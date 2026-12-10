@@ -13,7 +13,20 @@ def _con():
     c.execute("""CREATE TABLE IF NOT EXISTS parametros (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         criado_em TEXT NOT NULL, autor TEXT, nota TEXT, dados TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS cotacao (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, consultado_em TEXT NOT NULL, dados TEXT NOT NULL)""")
     return c
+
+
+def salvar_cotacao(dados):
+    with _con() as c:
+        c.execute("INSERT INTO cotacao (consultado_em, dados) VALUES (?,?)", (dados["consultado_em"], json.dumps(dados)))
+
+
+def ultima_cotacao():
+    with _con() as c:
+        r = c.execute("SELECT dados FROM cotacao ORDER BY id DESC LIMIT 1").fetchone()
+    return json.loads(r[0]) if r else None
 
 
 def salvar(dados, autor="", nota=""):

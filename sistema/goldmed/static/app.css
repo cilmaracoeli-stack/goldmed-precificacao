@@ -148,3 +148,9 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .campo select{width:100%;min-width:200px}
 .tag-gm.cinza-tag{background:var(--marinho2)}
 .grid td:nth-child(2){white-space:normal;min-width:180px}.grid th,.grid td{padding-left:7px;padding-right:7px}
+.caixa-cambio{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#F7F7F8;border:1px solid var(--linha);border-radius:8px;padding:10px 14px;margin:8px 0 10px;flex-wrap:wrap}
+.caixa-cambio small{display:block;color:var(--cinza);font-size:12px}.caixa-cambio b{font-size:20px;color:var(--marinho);margin-right:8px}.caixa-cambio span{font-size:12.5px;color:var(--marinho)}
+#tabFrete input.texto{width:100%;min-width:130px;padding:4px 6px;border:1px solid var(--linha);border-radius:5px;font:inherit}
+#tabFrete select{min-width:0;width:100%}.remover{padding:3px 8px;font-size:12px}
+.sim .largo-f2{grid-column:1/-1}
+#tabFrete td:nth-child(2){min-width:150px}

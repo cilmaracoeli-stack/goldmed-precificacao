@@ -60,6 +60,32 @@ def aliquota_cbs(P, enquadramento, perfil):
     return base, passos
 
 
+def cambio_efetivo(P):
+    """Câmbio usado no custo do importado e a explicação de onde veio."""
+    c = P["compra"]
+    pt = c.get("ptax")
+    if c.get("cambio_modo", "manual") == "auto" and pt and pt.get("media"):
+        v = pt["media"] * (1 + c["cambio_acrescimo"])
+        return v, f"média PTAX venda de {pt['dias']} dias (R$ {pt['media']:.4f}".replace(".", ",") + f") + {c['cambio_acrescimo']*100:.0f}%"
+    if c.get("cambio_modo") == "auto":
+        return c["cambio"], "Valor manual (cotação do Banco Central indisponível)"
+    return c["cambio"], "Valor manual"
+
+
+def frete_fornecedor(P, nome):
+    """Percentual de frete da compra nacional e a regra aplicada."""
+    c = P["compra"]
+    for f in c.get("fornecedores_frete", []):
+        if nome and f.get("nome") == nome:
+            if f["regra"] == "embutido":
+                return 0.0, "frete embutido no preço do fornecedor"
+            if f["regra"] == "media_se":
+                v = P["venda"]["frete_regiao"].get("SE", 0.0)
+                return v, "frete médio GoldMed para o Sudeste"
+            return f.get("pct", 0.0), "frete do fornecedor"
+    return c["frete_compra_nacional"], "frete padrão"
+
+
 def _brl(v):
     return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -70,10 +96,11 @@ def custo_compra(P, item, enquadramento="geral"):
     linhas = []
     if item["canal"] == "importado":
         fob = float(item.get("fob_usd") or 0)
-        custo = fob * c["cambio"] * c["fator_importacao"]
+        cambio, origem = cambio_efetivo(P)
+        custo = fob * cambio * c["fator_importacao"]
         linhas += [
             ("FOB (US$)", fob, "usd"),
-            ("Câmbio da regra de custo", c["cambio"], "num"),
+            (f"Câmbio · {origem}", cambio, "num"),
             ("Fator de importação (hedge + nacionalização)", c["fator_importacao"], "num"),
             ("Custo de entrada", custo, "brl"),
         ]
@@ -85,7 +112,8 @@ def custo_compra(P, item, enquadramento="geral"):
     aliq = item.get("aliq_icms_compra")
     aliq = float(aliq) if aliq not in (None, "") else P["icms"]["credito_compra_mg"]
     cred_icms = nf * aliq
-    frete = nf * c["frete_compra_nacional"]
+    fpct, fregra = frete_fornecedor(P, item.get("fornecedor"))
+    frete = nf * fpct
     custo = nf + ipi + frete - cred_icms
     if item.get("cbs_compra_pct") not in (None, ""):
         cbs_compra = float(item["cbs_compra_pct"])
@@ -96,7 +124,7 @@ def custo_compra(P, item, enquadramento="geral"):
     linhas += [
         ("Valor dos produtos na NF (sem CBS)", nf, "brl"),
         ("IPI", ipi, "brl"),
-        ("Frete de compra", frete, "brl"),
+        (f"Frete de compra ({fpct*100:.1f}% · {fregra})".replace(".", ","), frete, "brl"),
         (f"(−) Crédito de ICMS ({aliq*100:.1f}%)".replace(".", ","), -cred_icms, "brl"),
         ("Custo de entrada", custo, "brl"),
     ]

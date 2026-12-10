@@ -108,3 +108,34 @@ def test_st_guia_nacional_soma_fora_do_divisor_so_em_mg():
     sp = motor.compor(P(), it, {"uf": "SP", "perfil": "pj_cf", "cliente": "hospital"})
     sp0 = motor.compor(P(), {**it, "st_guia": 0}, {"uf": "SP", "perfil": "pj_cf", "cliente": "hospital"})
     assert sp["preco_sem_cbs"] == pytest.approx(sp0["preco_sem_cbs"])
+
+
+def test_cambio_media_ptax_mais_22_e_reserva_manual():
+    p = P(); p["compra"]["ptax"] = {"media": 5.40, "n": 21, "dias": 30, "inicio": "2026-11-10", "fim": "2026-12-10", "ultima": 5.5, "consultado_em": "2026-12-10"}
+    v, origem = motor.cambio_efetivo(p)
+    assert v == pytest.approx(5.40 * 1.22) and "PTAX" in origem
+    c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
+    assert c["custo"] == pytest.approx(10 * 5.40 * 1.22 * 1.56)
+    p["compra"]["ptax"] = None
+    assert motor.cambio_efetivo(p)[0] == 6.00
+
+
+def test_frete_por_fornecedor():
+    p = P()
+    f = lambda nome: motor.custo_compra(p, {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12, "fornecedor": nome})["custo"]
+    assert f("CIRÚRGICA FERNANDES") == pytest.approx(100 + 2 - 12)
+    assert f("HELIANTO") == pytest.approx(100 - 12)
+    assert f("POOLFIX (confirmar: Pooltex ou Polar Fix)") == pytest.approx(100 + 4.5 - 12)
+    assert f("OUTRO") == pytest.approx(100 - 12)
+
+
+def test_buscar_ptax_calcula_media():
+    import io, json
+    from datetime import date
+    from goldmed import cambio
+    resp = {"value": [{"cotacaoVenda": 5.0, "dataHoraCotacao": "2026-11-11 13:00"}, {"cotacaoVenda": 6.0, "dataHoraCotacao": "2026-12-10 13:00"}]}
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    d = cambio.buscar_ptax(30, hoje=date(2026, 12, 10), abrir=lambda url, timeout: R(json.dumps(resp).encode()))
+    assert d["media"] == 5.5 and d["n"] == 2 and d["fim"] == "2026-12-10"

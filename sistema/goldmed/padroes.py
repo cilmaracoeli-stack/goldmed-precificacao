@@ -78,11 +78,23 @@ PADROES = {
         "credito_compra_importado": 0.04,
     },
     "compra": {
-        "cambio": 6.00,
+        "cambio_modo": "auto",      # 'auto' = média PTAX venda × (1 + acréscimo); 'manual' = valor abaixo
+        "cambio_dias": 30,
+        "cambio_acrescimo": 0.22,   # decisão da Cilmara 10/12/2026
+        "cambio": 6.00,             # valor manual (usado também se a cotação não puder ser consultada)
         "fator_importacao": 1.56,
         "ipi_no_custo": True,
         "st_nacional_so_mg": True,       # ST paga por guia entra no preço só em vendas dentro de MG
-        "frete_compra_nacional": 0.0,
+        "frete_compra_nacional": 0.0,   # padrão para fornecedores sem regra própria
+        # regra: 'pct' = percentual sobre a NF; 'embutido' = frete já no preço; 'media_se' = frete médio GoldMed p/ Sudeste
+        "fornecedores_frete": [
+            {"nome": "CIRÚRGICA FERNANDES", "regra": "pct", "pct": 0.02},
+            {"nome": "EQUILIBRIUM", "regra": "pct", "pct": 0.02},
+            {"nome": "VUELO PHARMA", "regra": "pct", "pct": 0.02},
+            {"nome": "HELIANTO", "regra": "embutido", "pct": 0.0},
+            {"nome": "CARDINAL HEALTH", "regra": "embutido", "pct": 0.0},
+            {"nome": "POOLFIX (confirmar: Pooltex ou Polar Fix)", "regra": "media_se", "pct": 0.0},
+        ],
     },
     "venda": {
         "comissao": 0.05,

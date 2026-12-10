@@ -112,25 +112,55 @@
   <article id="s3" class="card aba-pane" data-aba="s3">
     <h2><span>3</span> Composição do custo de compra</h2>
     {{ m.intro("s3") }}
-    <div class="dois">
+    <h3>Importação direta</h3>
+    <p class="formula">Custo = FOB US$ × câmbio × fator de importação<br>Câmbio = média da PTAX venda dos últimos {{ P.compra.cambio_dias }} dias + {{ '%.0f'|format(P.compra.cambio_acrescimo*100) }}%</p>
+    {% set pt = P.compra.ptax %}
+    <div class="caixa-cambio">
       <div>
-        <h3>Importação direta</h3>
-        <p class="formula">Custo = FOB US$ × câmbio × fator</p>
-        <div class="cols2">
-          {{ m.campo("compra.cambio", "Câmbio da regra de custo", P.compra.cambio, "num", "Cobre o hedge do dólar") }}
-          {{ m.campo("compra.fator_importacao", "Fator de importação", P.compra.fator_importacao, "num", "Cobre a nacionalização") }}
-        </div>
+        <small>Câmbio em uso agora</small>
+        <b id="cambioValor">R$ {{ '%.4f'|format(cambio_atual[0])|replace('.',',') }}</b>
+        <span id="cambioOrigem">{{ cambio_atual[1] }}</span>
+        {% if pt %}<small id="cambioPtax">PTAX venda de {{ pt.inicio[8:10] }}/{{ pt.inicio[5:7] }} a {{ pt.fim[8:10] }}/{{ pt.fim[5:7] }}/{{ pt.fim[:4] }}: {{ pt.n }} cotações, média R$ {{ '%.4f'|format(pt.media)|replace('.',',') }}, última R$ {{ '%.4f'|format(pt.ultima)|replace('.',',') }} · consultado em {{ pt.consultado_em[8:10] }}/{{ pt.consultado_em[5:7] }}</small>
+        {% else %}<small id="cambioPtax">Ainda não há cotação do Banco Central salva.</small>{% endif %}
+        {% if erro_ptax %}<small class="erro">{{ erro_ptax }}</small>{% endif %}
       </div>
-      <div>
-        <h3>Fornecedor nacional</h3>
-        <p class="formula">Custo = NF sem CBS + IPI + frete de compra − crédito de ICMS<br>+ ST paga por guia: somada ao preço só nas vendas em MG</p>
-        <div class="cols2">
-          {{ m.campo("compra.ipi_no_custo", "IPI entra no custo", P.compra.ipi_no_custo, "bool", "") }}
-          {{ m.campo("compra.frete_compra_nacional", "Frete de compra", P.compra.frete_compra_nacional, ajuda="% sobre a NF") }}
-          {{ m.campo("compra.st_nacional_so_mg", "ST paga por guia (nacional)", P.compra.st_nacional_so_mg, "bool", "Soma ao preço só em vendas em MG, sem margem; fora de MG pede restituição") }}
-        </div>
-      </div>
+      <button type="button" id="atualizarCambio" class="sec" title="Consulta agora a PTAX do Banco Central (precisa de internet)">Atualizar cotação agora</button>
     </div>
+    <div class="cols4">
+      <div class="campo"><span class="rot">Como obter o câmbio {{ m.info(textos.get("compra.cambio_modo")) }}</span>
+        <select data-path="compra.cambio_modo" data-tipo="txt">
+          <option value="auto" {% if P.compra.cambio_modo=='auto' %}selected{% endif %}>Automático (BC)</option>
+          <option value="manual" {% if P.compra.cambio_modo=='manual' %}selected{% endif %}>Manual</option>
+        </select></div>
+      {{ m.campo("compra.cambio_dias", "Dias na média", P.compra.cambio_dias, "num") }}
+      {{ m.campo("compra.cambio_acrescimo", "Acréscimo sobre a média", P.compra.cambio_acrescimo) }}
+      {{ m.campo("compra.cambio", "Câmbio manual (reserva)", P.compra.cambio, "num") }}
+      {{ m.campo("compra.fator_importacao", "Fator de importação", P.compra.fator_importacao, "num", "Cobre a nacionalização") }}
+    </div>
+
+    <h3>Fornecedor nacional</h3>
+    <p class="formula">Custo = NF sem CBS + IPI + frete de compra − crédito de ICMS<br>+ ST paga por guia: somada ao preço só nas vendas em MG</p>
+    <div class="cols3">
+      {{ m.campo("compra.ipi_no_custo", "IPI entra no custo", P.compra.ipi_no_custo, "bool", "") }}
+      {{ m.campo("compra.st_nacional_so_mg", "ST paga por guia (nacional)", P.compra.st_nacional_so_mg, "bool", "Soma ao preço só em vendas em MG, sem margem; fora de MG pede restituição") }}
+      {{ m.campo("compra.frete_compra_nacional", "Frete padrão (demais fornecedores)", P.compra.frete_compra_nacional, ajuda="% sobre a NF de compra") }}
+    </div>
+    <p class="exp" style="margin-top:10px">Frete de compra por fornecedor. Fornecedores fora desta tabela usam o frete padrão.</p>
+    <table class="tab larga" id="tabFrete">
+      <tr><th>Fornecedor</th><th>Regra {{ m.info(colunas_frete.regra) }}</th><th>Frete (% da NF)</th><th></th></tr>
+      {% for f in P.compra.fornecedores_frete %}{% set i = loop.index0 %}
+      <tr data-linha="{{ i }}">
+        <td><input class="texto" data-path="compra.fornecedores_frete.{{ i }}.nome" data-tipo="txt" value="{{ f.nome }}"></td>
+        <td><select data-path="compra.fornecedores_frete.{{ i }}.regra" data-tipo="txt" class="regraFrete">
+          <option value="pct" {% if f.regra=='pct' %}selected{% endif %}>% sobre a NF</option>
+          <option value="embutido" {% if f.regra=='embutido' %}selected{% endif %}>Embutido no preço</option>
+          <option value="media_se" {% if f.regra=='media_se' %}selected{% endif %}>Média SE ({{ '%.1f'|format(P.venda.frete_regiao.SE*100)|replace('.',',') }}%)</option>
+        </select></td>
+        <td>{{ m.pct("compra.fornecedores_frete."~i~".pct", f.pct) }} %</td>
+        <td><button type="button" class="remover" title="Remover este fornecedor da tabela">Remover</button></td>
+      </tr>{% endfor %}
+    </table>
+    <button type="button" id="addFornecedor" class="sec" style="margin-top:8px">+ Adicionar fornecedor</button>
   </article>
 
   <article id="s4" class="card aba-pane" data-aba="s4">
@@ -218,6 +248,7 @@
     <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
     <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label><label class="chkl"><input id="stSuj" type="checkbox"> item sujeito à ST em MG</label></div>
     <div class="f2 par oculto" id="fNac">
+      <label class="largo-f2">Fornecedor<select id="fornecedor"><option value="">Outro fornecedor (frete padrão)</option>{% for f in P.compra.fornecedores_frete %}<option>{{ f.nome }}</option>{% endfor %}</select></label>
       <label>Valor do produto na NF, sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
       <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
       <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>

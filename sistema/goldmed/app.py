@@ -5,7 +5,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ajuda, banco, motor
+from datetime import date
+
+from . import ajuda, banco, cambio, motor
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -14,12 +16,34 @@ app.mount("/static", StaticFiles(directory=os.path.join(AQUI, "static")), name="
 tpl = Jinja2Templates(directory=os.path.join(AQUI, "templates"))
 
 
+ESTADO_PTAX = {"tentativa": None, "erro": None}
+
+
+def _ptax(P, forcar=False):
+    """Põe em P a última média PTAX; consulta o Banco Central no máximo uma vez por dia (ou quando forçado)."""
+    c = P["compra"]
+    ult = banco.ultima_cotacao()
+    hoje = date.today().isoformat()
+    precisa = forcar or not ult or ult.get("consultado_em") != hoje or ult.get("dias") != int(c.get("cambio_dias", 30))
+    if c.get("cambio_modo") == "auto" and precisa and (forcar or ESTADO_PTAX["tentativa"] != hoje):
+        ESTADO_PTAX["tentativa"] = hoje
+        try:
+            ult = cambio.buscar_ptax(c.get("cambio_dias", 30))
+            banco.salvar_cotacao(ult)
+            ESTADO_PTAX["erro"] = None
+        except Exception as e:  # sem internet ou serviço fora do ar: segue com a última cotação ou o valor manual
+            ESTADO_PTAX["erro"] = f"Não foi possível consultar o Banco Central ({type(e).__name__}). Usando a última cotação salva ou o valor manual."
+    c["ptax"] = ult
+    return P
+
+
 def _vigente():
     v = banco.atual()
     if v is None:
         banco.salvar(padroes(), "sistema", "Parâmetros iniciais (padrões informados em dez/2026)")
         v = banco.atual()
     completar(v["dados"])
+    _ptax(v["dados"])
     return v
 
 
@@ -62,7 +86,7 @@ def tela_inicio(request: Request):
             pass
     hist = banco.historico(8)
     return tpl.TemplateResponse(request, "inicio.html", {
-        "pagina": "inicio", "v": v, "P": P, "cenarios": cenarios, "historico": hist,
+        "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cenarios": cenarios, "historico": hist,
         "pendencias": [ROTULOS_VALIDAR[k] for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR],
         "n_versoes": len(banco.historico(1000)),
     })
@@ -74,7 +98,8 @@ def tela_parametros(request: Request):
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), 
-        "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS,
+        "cambio_atual": motor.cambio_efetivo(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
+        "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS, "colunas_frete": ajuda.COLUNAS_FRETE,
     })
 
 
@@ -101,10 +126,20 @@ async def api_salvar(request: Request):
     return {"id": vid}
 
 
+@app.post("/api/cambio/atualizar")
+async def api_cambio(request: Request):
+    P = _vigente()["dados"]
+    _ptax(P, forcar=True)
+    if ESTADO_PTAX["erro"]:
+        return JSONResponse({"erro": ESTADO_PTAX["erro"]}, status_code=503)
+    valor, origem = motor.cambio_efetivo(P)
+    return {"ptax": P["compra"]["ptax"], "cambio": valor, "origem": origem}
+
+
 @app.post("/api/compor")
 async def api_compor(request: Request):
     corpo = await request.json()
-    P = completar(corpo.get("dados") or _vigente()["dados"])
+    P = _ptax(completar(corpo.get("dados") or _vigente()["dados"]))
     try:
         return motor.compor(P, corpo["item"], corpo["venda"])
     except (ValueError, KeyError) as e:
