@@ -50,20 +50,22 @@
     const r = await fetch("/api/compor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados: P, item, venda }) });
     const d = await r.json();
     if (d.erro) { $("#res").innerHTML = `<p class="erro">${d.erro}</p>`; return; }
-    let h = `<h3>Preço de compra</h3><table class="res">`;
+    let h = `<h3>1. Preço de compra <small>quanto o produto custa para a GoldMed</small></h3><table class="res">`;
     d.compra.linhas.forEach(([n, v, t]) => {
       h += linha(n, t === "brl" ? fmtR(v) : t === "usd" ? "US$ " + fmtN(v) : fmtN(v), n.startsWith("Custo") ? "tot" : "");
     });
     h += `</table><p class="nota">${d.compra.nota}</p>`;
-    h += `<h3>Preço de venda <span class="regra">${d.regra_icms}</span></h3><table class="res">`;
+    h += `<h3>2. Preço de venda <span class="regra" title="Regra de ICMS aplicada a esta venda">${d.regra_icms}</span></h3><table class="res">`;
     d.partes.forEach((p) => { h += `<tr><td>${p.nome}</td><td>${fmtP(p.pct)}</td><td>${fmtR(p.rs)}</td></tr>`; });
     h += `<tr class="tot"><td>Soma sobre o preço</td><td>${fmtP(d.soma_pct)}</td><td></td></tr>`;
+    const custoSemSt = d.compra.custo - (d.st_compra_repasse ? d.compra.st : 0);
+    h += `<tr><td colspan="3" class="formula-linha">Preço sem CBS = custo ${fmtR(custoSemSt)} ÷ (1 − ${fmtP(d.soma_pct)})${d.st_compra_repasse ? " + repasse da ST" : ""} = <b>${fmtR(d.preco_sem_cbs)}</b><br><small>Cada percentual acima é uma fatia do preço sem CBS. O que sobra (${fmtP(1 - d.soma_pct)}) paga o custo.</small></td></tr>`;
     if (d.st_compra_repasse) h += `<tr><td>Repasse da ST da compra</td><td></td><td>${fmtR(d.st_compra_repasse)}</td></tr>`;
     h += `<tr class="dest"><td>Preço sem CBS</td><td></td><td>${fmtR(d.preco_sem_cbs)}</td></tr>`;
     h += `<tr><td>CBS por fora</td><td>${fmtP(d.cbs_pct)}</td><td>${fmtR(d.cbs_rs)}</td></tr>`;
     if (d.ibs_rs) h += `<tr><td>IBS de teste</td><td></td><td>${fmtR(d.ibs_rs)}</td></tr>`;
     if (d.st_venda) h += `<tr><td>ICMS-ST por fora</td><td></td><td>${fmtR(d.st_venda)}</td></tr>`;
-    h += `<tr class="dest"><td>Total da nota</td><td></td><td>${fmtR(d.total_nota)}</td></tr></table>`;
+    h += `<tr class="dest"><td>Total da nota (o cliente paga)</td><td></td><td>${fmtR(d.total_nota)}</td></tr></table>`;
     h += `<div class="kpis"><div><small>Markup sobre o custo</small><b>${fmtN(d.markup)}×</b></div><div><small>Margem</small><b>${fmtR(d.margem_rs)}</b></div><div><small>ICMS destacado</small><b>${fmtP(d.icms_destacado_pct)} · ${fmtR(d.icms_destacado_rs)}</b></div>`;
     if (d.difal_pct) h += `<div><small>DIFAL</small><b>${fmtP(d.difal_pct)}</b></div>`;
     h += `<div><small>CBS a recolher</small><b>${fmtR(d.cbs_a_recolher)}</b>${d.credito_cbs_compra ? `<small>após crédito de ${fmtR(d.credito_cbs_compra)}</small>` : ""}</div></div>`;
@@ -92,9 +94,20 @@
   });
   async function salvar(dados, nota) {
     const r = await fetch("/api/parametros", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados, autor: $("#autor").value, nota }) });
-    if (r.ok) location.reload(); else alert("Não foi possível salvar.");
+    if (r.ok) { const j = await r.json(); sessionStorage.setItem("gm_salvo", `Versão nº ${j.id} salva. Os novos valores já valem para os cálculos.`); location.reload(); }
+    else msg("Não foi possível salvar. Verifique a conexão com o servidor e tente de novo.", "erro");
   }
-  $("#salvar").addEventListener("click", () => salvar(coletar(), $("#nota").value || "Ajuste de parâmetros"));
+  $("#salvar").addEventListener("click", () => {
+    const n = document.querySelectorAll(".mudou").length;
+    if (!$("#autor").value.trim()) { msg("Escreva seu nome antes de salvar, para o histórico mostrar quem alterou.", "erro"); $("#autor").focus(); return; }
+    if (!n) { msg("Nenhum valor foi alterado. Mude algum campo antes de salvar.", "erro"); return; }
+    salvar(coletar(), $("#nota").value || `${n} parâmetro(s) alterado(s)`);
+  });
+  function msg(t, tipo) {
+    const el = document.getElementById("msg"); el.textContent = t; el.className = "msg " + tipo;
+    clearTimeout(el._t); el._t = setTimeout(() => (el.className = "msg oculto"), 6000);
+  }
+  const ok = sessionStorage.getItem("gm_salvo"); if (ok) { sessionStorage.removeItem("gm_salvo"); msg(ok, "ok"); }
   $("#padroes").addEventListener("click", () => { if (confirm("Criar nova versão com os valores padrão?")) salvar(PADROES, "Restaurados os padrões"); });
   // abas do formulário
   function abrir(id) {

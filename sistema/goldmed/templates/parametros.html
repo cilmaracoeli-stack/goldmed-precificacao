@@ -9,18 +9,29 @@
     <p class="sub">Compra e venda · Lucro Real com CBS · versão nº {{ v.id }} de {{ v.criado_em[:16].replace('T',' ') }}{% if v.autor %} por {{ v.autor }}{% endif %}</p>
   </div>
   <div class="ferr">
-    <input id="autor" placeholder="Seu nome">
+    <input id="autor" placeholder="Seu nome (obrigatório)">
     <input id="nota" placeholder="O que mudou nesta versão" class="largo">
-    <button id="padroes" class="sec">Restaurar padrões</button>
+    <button id="padroes" class="sec" title="Cria uma nova versão com os valores originais informados em dez/2026. A versão atual continua no Histórico.">Restaurar padrões</button>
     <button id="salvar" class="prim">Salvar nova versão</button>
   </div>
 </div>
+<div id="msg" class="msg oculto" role="status"></div>
 {% if P.federais.cbs != P.federais.cbs_referencia_senado %}
 <div class="alerta" id="alertaCbs">
   <span><b>CBS 2027:</b> o sistema usa <b>{{ '%.2f'|format(P.federais.cbs*100)|replace('.',',') }}%</b>. Em 09/12/2026 o Senado fixou a alíquota de referência em 10,5% (CBS <b>{{ '%.2f'|format(P.federais.cbs_referencia_senado*100)|replace('.',',') }}%</b> + IBS 0,1%). Confirme com o contador antes de publicar a tabela.</span>
   <button id="usarSenado">Usar {{ '%.2f'|format(P.federais.cbs_referencia_senado*100)|replace('.',',') }}%</button>
 </div>
 {% endif %}
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Escolha uma aba</b> (CBS, ICMS, custo de compra…). Cada aba começa com uma explicação do que ela controla.</li>
+    <li><b>Altere o valor</b> no campo. Passe o mouse ou clique no <span class="info falso">i</span> ao lado do nome para ver o que o campo faz e um exemplo. Campos alterados ficam com borda vermelha.</li>
+    <li><b>Confira o efeito</b> no quadro "Teste da composição", à direita: ele recalcula o preço na hora, antes de salvar.</li>
+    <li><b>Salve</b>: escreva seu nome e o que mudou, e clique em "Salvar nova versão". Nada muda na tabela até salvar, e as versões anteriores ficam no Histórico.</li>
+  </ol>
+  <p>Campos com fundo amarelo e a etiqueta <em class="tag">validar com contador</em> são premissas que ainda dependem da contabilidade.</p>
+</details>
 <div class="grade">
 <section class="params">
   <nav class="abas" id="abas">
@@ -31,7 +42,7 @@
   </nav>
   <article id="s1" class="card aba-pane on" data-aba="s1">
     <h2><span>1</span> CBS e tributos federais</h2>
-    <p class="exp">Lucro Real com CBS. PIS e COFINS deixam de existir em 2027. A CBS é cobrada por fora do preço, e a comissão não incide sobre ela.</p>
+    {{ m.intro("s1") }}
     <div class="cols3">
       {{ m.campo("federais.cbs", "CBS · alíquota em uso", P.federais.cbs, ajuda="Painel anterior: 11,35%") }}
       {{ m.campo("federais.cbs_referencia_senado", "CBS · referência do Senado (09/12/2026)", P.federais.cbs_referencia_senado, ajuda="PRS 76/2026: 10,5% = CBS 10,4% + IBS 0,1%") }}
@@ -57,6 +68,7 @@
 
   <article id="s2" class="card aba-pane" data-aba="s2">
     <h2><span>2</span> ICMS</h2>
+    {{ m.intro("s2") }}
     <h3>Importado diretamente pela GoldMed (regime especial)</h3>
     <div class="cols3">
       {{ m.campo("icms.regime_especial_importado", "Regime especial ativo", P.icms.regime_especial_importado, "bool", "Sem ICMS na entrada; crédito presumido na saída") }}
@@ -64,11 +76,11 @@
       {{ m.campo("icms.mg_efetivo", "MG · paga (efetivo)", P.icms.mg_efetivo) }}
       {{ m.campo("icms.inter_importado_destaca", "Fora de MG · destaca", P.icms.inter_importado_destaca) }}
       {{ m.campo("icms.inter_importado_efetivo", "Fora de MG · paga (efetivo)", P.icms.inter_importado_efetivo) }}
-      <label class="campo"><span class="rot">Fora de MG · o preço considera</span>
+      <div class="campo"><span class="rot">Fora de MG · o preço considera {{ m.info(textos.get("icms.inter_importado_preco")) }}</span>
         <select data-path="icms.inter_importado_preco" data-tipo="txt">
           <option value="destacado" {% if P.icms.inter_importado_preco=='destacado' %}selected{% endif %}>o ICMS destacado (4%)</option>
           <option value="efetivo" {% if P.icms.inter_importado_preco=='efetivo' %}selected{% endif %}>o ICMS efetivo (1,5%)</option>
-        </select><small>Decisão de 08/12: usar o destacado</small></label>
+        </select><small>Decisão de 08/12: usar o destacado</small></div>
     </div>
     <h3>Fornecedores nacionais (débito e crédito normais)</h3>
     <p class="exp">Débito de 18% em MG e alíquota interestadual da tabela 7 fora de MG (4% quando o produto é de origem importada). O crédito da NF de compra sai do custo.</p>
@@ -88,6 +100,7 @@
 
   <article id="s3" class="card aba-pane" data-aba="s3">
     <h2><span>3</span> Composição do custo de compra</h2>
+    {{ m.intro("s3") }}
     <div class="dois">
       <div>
         <h3>Importação direta</h3>
@@ -111,6 +124,7 @@
 
   <article id="s4" class="card aba-pane" data-aba="s4">
     <h2><span>4</span> Despesas de venda e frete</h2>
+    {{ m.intro("s4") }}
     <div class="cols4">
       {{ m.campo("venda.comissao", "Comissão geral", P.venda.comissao) }}
       {{ m.campo("venda.comissao_licitacao", "Comissão licitação", P.venda.comissao_licitacao) }}
@@ -134,8 +148,9 @@
 
   <article id="s5" class="card aba-pane" data-aba="s5">
     <h2><span>5</span> Tipos de cliente, margens e CAPAG</h2>
+    {{ m.intro("s5") }}
     <table class="tab larga">
-      <tr><th>Tipo de cliente</th><th>MC importado</th><th>MC nacional</th><th>Prazo (dias)</th><th>Frete adicional</th><th>Revenda</th></tr>
+      <tr><th>Tipo de cliente</th><th>MC importado {{ m.info(colunas.mc) }}</th><th>MC nacional {{ m.info(colunas.mc) }}</th><th>Prazo (dias) {{ m.info(colunas.prazo) }}</th><th>Frete adicional {{ m.info(colunas.frete_ad) }}</th><th>Revenda {{ m.info(colunas.revenda) }}</th></tr>
       {% for c in P.clientes %}{% set i = loop.index0 %}
       <tr><td class="nome">{{ c.nome }}</td>
         <td>{{ m.pct("clientes."~i~".mc_imp", c.mc_imp) }}</td><td>{{ m.pct("clientes."~i~".mc_nac", c.mc_nac) }}</td>
@@ -153,9 +168,10 @@
 
   <article id="s6" class="card aba-pane" data-aba="s6">
     <h2><span>6</span> Perfil fiscal do destinatário</h2>
-    <p class="exp">Define DIFAL, exoneração e os benefícios de CBS. A identificação automática do CNPJ (órgão público, CEBAS) entra na próxima etapa.</p>
+    {{ m.intro("s6") }}
+    <p class="exp">Na próxima etapa, o cadastro do cliente vai identificar pelo CNPJ se ele é órgão público ou entidade CEBAS.</p>
     <table class="tab larga">
-      <tr><th>Perfil</th><th>Contribuinte de ICMS</th><th>ICMS exonerado</th><th>Redutor compras gov.</th><th>Anexo XII zero</th></tr>
+      <tr><th>Perfil</th><th>Contribuinte de ICMS {{ m.info(colunas.contribuinte) }}</th><th>ICMS exonerado {{ m.info(colunas.exonerado) }}</th><th>Redutor compras gov. {{ m.info(colunas.redutor_gov) }}</th><th>Anexo XII zero {{ m.info(colunas.anexo_xii_zero) }}</th></tr>
       {% for p in P.perfis %}{% set i = loop.index0 %}
       <tr><td class="nome">{{ p.nome }}</td>
         {% for k in ["contribuinte","exonerado","redutor_gov","anexo_xii_zero"] %}<td class="c"><input type="checkbox" data-path="perfis.{{ i }}.{{ k }}" data-tipo="bool" {% if p[k] %}checked{% endif %}></td>{% endfor %}</tr>
@@ -165,8 +181,9 @@
 
   <article id="s7" class="card aba-pane" data-aba="s7">
     <h2><span>7</span> ICMS por UF de destino</h2>
+    {{ m.intro("s7") }}
     <table class="tab larga ufs">
-      <tr><th>UF</th><th>Região</th><th>Alíquota interna</th><th>FCP</th><th>Interestadual (nacional)</th><th>Base dupla DIFAL</th></tr>
+      <tr><th>UF</th><th>Região</th><th>Alíquota interna</th><th>FCP</th><th>Interestadual (nacional)</th><th>Base dupla DIFAL {{ m.info(colunas.base_dupla) }}</th></tr>
       {% for u in P.ufs %}{% set i = loop.index0 %}
       <tr><td class="nome">{{ u.uf }}</td><td>{{ u.reg }}</td><td>{{ m.pct("ufs."~i~".aliq", u.aliq) }}</td><td>{{ m.pct("ufs."~i~".fcp", u.fcp) }}</td>
       <td>{{ m.pct("ufs."~i~".inter_nac", u.inter_nac) }}</td><td class="c"><input type="checkbox" data-path="ufs.{{ i }}.base_dupla" data-tipo="bool" {% if u.base_dupla %}checked{% endif %}></td></tr>
@@ -176,6 +193,7 @@
 
   <article id="s8" class="card aba-pane" data-aba="s8">
     <h2>Histórico de versões</h2>
+    {{ m.intro("s8") }}
     <table class="tab larga">
       <tr><th>Nº</th><th>Data</th><th>Autor</th><th>Alteração</th></tr>
       {% for h in historico %}<tr><td>{{ h.id }}</td><td>{{ h.criado_em.replace('T',' ') }}</td><td>{{ h.autor }}</td><td>{{ h.nota }}</td></tr>{% endfor %}
@@ -185,11 +203,11 @@
 <aside class="sim">
   <div class="card fixo">
     <h2>Teste da composição</h2>
-    <p class="exp">Recalcula com os valores da tela, antes de salvar.</p>
+    <p class="exp">Simule um produto para ver como os parâmetros formam o preço. Preencha o custo e escolha o cliente: o resultado muda na hora, mesmo antes de salvar. Este teste não grava nada.</p>
     <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
-    <div class="f2" id="fImp"><label>FOB (US$)<input id="fob" type="number" step="any" value="10"></label></div>
+    <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label></div>
     <div class="f2 oculto" id="fNac">
-      <label>NF sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
+      <label>Valor do produto na NF, sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
       <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
       <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>
       <label>ST pago (R$)<input id="stc" type="number" step="any" value="0"></label>
@@ -200,8 +218,8 @@
       <label>UF de destino<select id="uf">{% for u in P.ufs %}<option {% if u.uf=='MG' %}selected{% endif %}>{{ u.uf }}</option>{% endfor %}</select></label>
       <label>Destinatário<select id="perfil">{% for p in P.perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
       <label>Tipo de cliente<select id="cliente">{% for c in P.clientes %}<option value="{{ c.id }}" {% if c.id=='hospital' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>
-      <label>CAPAG<select id="capag">{% for k in P.capag %}<option>{{ k.c }}</option>{% endfor %}</select></label>
-      <label>Margem (%)<input id="margem" type="number" step="any" placeholder="padrão do tipo"></label>
+      <label>CAPAG (só licitação)<select id="capag">{% for k in P.capag %}<option>{{ k.c }}</option>{% endfor %}</select></label>
+      <label>Margem (%)<input id="margem" type="number" step="any" placeholder="vazio = margem do tipo"></label>
     </div>
     <div id="res"></div>
   </div>

@@ -97,3 +97,18 @@ details summary{cursor:pointer;color:var(--cinza);font-size:12.5px;margin:6px 0}
 .menu a em{white-space:nowrap}.menu a{line-height:1.25}
 .alerta button{white-space:nowrap}
 .abas button{padding:9px 11px;font-size:13px}
+
+/* ajuda */
+.info{display:inline-grid;place-items:center;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--marinho2);background:#fff;color:var(--marinho2);font:italic 700 11px/1 Georgia,serif;cursor:help;vertical-align:middle;margin-left:2px}
+.info:hover,.info.falso{background:var(--marinho);color:#fff;border-color:var(--marinho)}.info.falso{display:inline-grid;cursor:default}
+th .info{border-color:#fff;background:transparent;color:#fff}
+.explica{display:none;position:absolute;z-index:20;max-width:320px;margin-top:22px;padding:9px 11px;background:var(--marinho);color:#fff;font-size:12px;font-weight:400;line-height:1.45;border-radius:8px;box-shadow:0 6px 18px #0003;text-transform:none;letter-spacing:0;white-space:normal;text-align:left}
+.explica.on{display:block}
+.campo,.tab th{position:relative}
+.intro{background:#F7F7F8;border-left:3px solid var(--marinho2);padding:8px 12px;border-radius:0 6px 6px 0;margin:6px 0 10px;font-size:13px;color:var(--marinho)}
+.guia{background:#fff;border:1px solid var(--linha);border-left:4px solid var(--ouro);border-radius:8px;padding:10px 16px;margin-bottom:14px}
+.guia summary{cursor:pointer;font-weight:700;color:var(--marinho)}.guia ol{margin:8px 0 4px;padding-left:20px}.guia li{margin:4px 0}.guia p{margin:6px 0 0;font-size:12.5px;color:var(--cinza)}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:600}.msg.ok{background:#E7F4EC;color:var(--verde);border:1px solid #BFE0CB}.msg.erro{background:var(--ouro-claro);color:var(--ouro-esc);border:1px solid var(--ouro-borda)}
+.formula-linha{text-align:left!important;white-space:normal!important;background:#F7F7F8;font-size:12.5px;padding:8px!important}.formula-linha small{color:var(--cinza)}
+.sim h3 small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:4px}
+.card-cab .info{margin-left:4px}

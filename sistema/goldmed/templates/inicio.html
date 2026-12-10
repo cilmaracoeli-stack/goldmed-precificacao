@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m with context %}
 {% block titulo %}Início{% endblock %}
 {% block migalha %}Início{% endblock %}
 {% macro brl(x) %}{{ "{:,.2f}".format(x).replace(",", "X").replace(".", ",").replace("X", ".") }}{% endmacro %}
@@ -14,23 +15,32 @@
   <small>A escolha fica salva neste computador, separada por perfil.</small>
 </div>
 
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li>Cada quadro (card) mostra um resumo. Clique no <span class="info falso">i</span> de cada um para saber o que ele significa.</li>
+    <li>Escolha seu <b>perfil</b> no alto à direita (Diretoria, Comercial ou Fiscal): cada perfil vê os cards mais úteis para a sua rotina.</li>
+    <li>Use <b>Personalizar cards</b> para mostrar ou esconder quadros. A escolha fica salva neste computador.</li>
+    <li>Para mudar qualquer percentual, vá em <b>Precificação › Parâmetros</b> no menu à esquerda.</li>
+  </ol>
+</details>
 <div class="cards" id="cards">
   <section class="card kpi" data-card="cbs" data-nome="CBS em uso">
-    <small>CBS em uso</small><b>{{ pc(P.federais.cbs) }}</b>
+    <small>CBS em uso {{ m.info("Alíquota da CBS que o sistema usa hoje para calcular os preços. Se for diferente da referência do Senado, aparece o aviso amarelo.") }}</small><b>{{ pc(P.federais.cbs) }}</b>
     {% if P.federais.cbs != P.federais.cbs_referencia_senado %}<span class="chip alerta-chip">Senado: {{ pc(P.federais.cbs_referencia_senado) }}</span>{% else %}<span class="chip ok">referência do Senado</span>{% endif %}
   </section>
   <section class="card kpi" data-card="versao" data-nome="Versão dos parâmetros">
-    <small>Versão dos parâmetros</small><b>nº {{ v.id }}</b><span class="chip">{{ v.criado_em[:10] }} · {{ n_versoes }} versões</span>
+    <small>Versão dos parâmetros {{ m.info("Número da versão em uso. Cada vez que alguém salva os parâmetros, o número aumenta e a versão anterior fica guardada no Histórico.") }}</small><b>nº {{ v.id }}</b><span class="chip">{{ v.criado_em[:10] }} · {{ n_versoes }} versões</span>
   </section>
   <section class="card kpi" data-card="pend" data-nome="Pendências com o contador">
-    <small>Pendências com o contador</small><b>{{ pendencias|length }}</b><span class="chip alerta-chip">a validar</span>
+    <small>Pendências com o contador {{ m.info("Quantidade de premissas fiscais que ainda precisam da confirmação da contabilidade. A lista está no card Tarefas (perfil Fiscal).") }}</small><b>{{ pendencias|length }}</b><span class="chip alerta-chip">a validar</span>
   </section>
   <section class="card kpi" data-card="custo" data-nome="Regra de custo do importado">
-    <small>Custo do importado</small><b>US$ × {{ "%.2f"|format(P.compra.cambio)|replace('.',',') }} × {{ "%.2f"|format(P.compra.fator_importacao)|replace('.',',') }}</b><span class="chip">= {{ "%.2f"|format(P.compra.cambio*P.compra.fator_importacao)|replace('.',',') }} por US$</span>
+    <small>Custo do importado {{ m.info("Regra de custo da importação direta: preço FOB em dólar × câmbio × fator de importação. O resultado é quanto custa em reais cada dólar de compra.") }}</small><b>US$ × {{ "%.2f"|format(P.compra.cambio)|replace('.',',') }} × {{ "%.2f"|format(P.compra.fator_importacao)|replace('.',',') }}</b><span class="chip">= {{ "%.2f"|format(P.compra.cambio*P.compra.fator_importacao)|replace('.',',') }} por US$</span>
   </section>
 
   <section class="card largo2" data-card="quadro" data-nome="Quadro de preços de referência">
-    <div class="card-cab"><h2>Preços de referência</h2><span class="sub">Item importado de US$ 10 FOB e item nacional de R$ 100 na NF. Marque linhas para somar.</span></div>
+    <div class="card-cab"><h2>Preços de referência {{ m.info("Simulação automática com os parâmetros em uso, para conferir se os preços fazem sentido. Markup = preço sem CBS ÷ custo. MC = margem de contribuição em reais.") }}</h2><span class="sub">Item importado de US$ 10 FOB e item nacional de R$ 100 na NF. Marque linhas para somar.</span></div>
     <table class="grid" id="gridRef">
       <thead><tr><th></th><th>Cenário</th><th>Custo</th><th>Preço sem CBS</th><th>CBS</th><th>Total da nota</th><th>Markup</th><th>MC</th></tr></thead>
       <tbody>
@@ -49,7 +59,7 @@
 
   {% set r = cenarios[0][2] %}
   <section class="card" data-card="composicao" data-nome="Composição do preço">
-    <div class="card-cab"><h2>Para onde vai o preço</h2><span class="sub">{{ cenarios[0][0] }} · preço sem CBS R$ {{ brl(r.preco_sem_cbs) }}</span></div>
+    <div class="card-cab"><h2>Para onde vai o preço {{ m.info("Divide o preço sem CBS em fatias: quanto paga o custo, cada imposto, cada despesa e quanto sobra de margem. A CBS não aparece porque é cobrada por fora.") }}</h2><span class="sub">{{ cenarios[0][0] }} · preço sem CBS R$ {{ brl(r.preco_sem_cbs) }}</span></div>
     {% set custo_pct = 1 - r.soma_pct %}
     <div class="barra-comp">
       <span style="width:{{ custo_pct*100 }}%" class="c-custo" title="Custo"></span>
@@ -62,7 +72,7 @@
   </section>
 
   <section class="card" data-card="tarefas" data-nome="Tarefas">
-    <div class="card-cab"><h2>Tarefas</h2><span class="sub">Validações pendentes com a contabilidade</span></div>
+    <div class="card-cab"><h2>Tarefas {{ m.info("Marque a tarefa quando a contabilidade confirmar. Depois, ajuste o valor em Parâmetros, se precisar.") }}</h2><span class="sub">Validações pendentes com a contabilidade</span></div>
     <ul class="tarefas" id="tarefas">
       {% for t in pendencias %}<li><label><input type="checkbox" data-tarefa="{{ loop.index0 }}"> {{ t }}</label></li>{% endfor %}
     </ul>

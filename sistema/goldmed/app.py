@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import banco, motor
+from . import ajuda, banco, motor
 from .padroes import VALIDAR, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -72,6 +72,7 @@ def tela_parametros(request: Request):
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), "enquadramentos": motor.ENQUADRAMENTOS,
+        "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS,
     })
 
 
