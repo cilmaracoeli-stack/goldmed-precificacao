@@ -104,10 +104,13 @@ def cambios(P):
 
 
 def frete_fornecedor(P, nome):
-    """Percentual de frete da compra nacional e a regra aplicada."""
+    """Percentual de frete da compra nacional e a regra aplicada. 'nome' pode ser o CNPJ, a razão social ou o apelido."""
     c = P["compra"]
+    alvo = str(nome or "").strip().upper()
+    digitos = "".join(ch for ch in alvo if ch.isdigit())
     for f in c.get("fornecedores_frete", []):
-        if nome and f.get("nome") == nome:
+        if alvo and (alvo in (str(f.get("nome", "")).upper(), str(f.get("apelido", "")).upper())
+                     or (len(digitos) == 14 and digitos == f.get("chave"))):
             if f["regra"] == "embutido":
                 return 0.0, "frete embutido no preço do fornecedor"
             if f["regra"] == "media_se":

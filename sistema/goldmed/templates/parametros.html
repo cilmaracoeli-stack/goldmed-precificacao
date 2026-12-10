@@ -164,22 +164,59 @@
       {{ m.campo("compra.st_nacional_so_mg", "ST paga por guia (nacional)", P.compra.st_nacional_so_mg, "bool", "Soma ao preço só em vendas em MG, sem margem; fora de MG pede restituição") }}
       {{ m.campo("compra.frete_compra_nacional", "Frete padrão (demais fornecedores)", P.compra.frete_compra_nacional, ajuda="% sobre a NF de compra") }}
     </div>
-    <p class="exp" style="margin-top:10px">Frete de compra por fornecedor. Fornecedores fora desta tabela usam o frete padrão.</p>
-    <table class="tab larga" id="tabFrete">
-      <tr><th>Fornecedor</th><th>Regra {{ m.info(colunas_frete.regra) }}</th><th>Frete (% da NF)</th><th></th></tr>
-      {% for f in P.compra.fornecedores_frete %}{% set i = loop.index0 %}
+    <p class="exp" style="margin-top:10px">Frete de compra por fornecedor. Cada linha está ligada à razão social e ao CNPJ do cadastro de fornecedores. Fornecedores fora desta tabela usam o frete padrão.</p>
+    {% macro linha_frete(i, f) -%}
       <tr data-linha="{{ i }}">
-        <td><input class="texto" data-path="compra.fornecedores_frete.{{ i }}.nome" data-tipo="txt" value="{{ f.nome }}"></td>
+        <td class="forn"><b>{{ f.nome }}</b><small>{% if f.cnpj %}CNPJ {{ f.cnpj }}{% else %}sem CNPJ cadastrado{% endif %}{% if f.apelido %} · {{ f.apelido }}{% endif %}</small>
+          <input type="hidden" data-path="compra.fornecedores_frete.{{ i }}.chave" data-tipo="txt" value="{{ f.chave or '' }}">
+          <input type="hidden" data-path="compra.fornecedores_frete.{{ i }}.cnpj" data-tipo="txt" value="{{ f.cnpj or '' }}">
+          <input type="hidden" data-path="compra.fornecedores_frete.{{ i }}.nome" data-tipo="txt" value="{{ f.nome }}">
+          <input type="hidden" data-path="compra.fornecedores_frete.{{ i }}.apelido" data-tipo="txt" value="{{ f.apelido or '' }}"></td>
         <td><select data-path="compra.fornecedores_frete.{{ i }}.regra" data-tipo="txt" class="regraFrete">
           <option value="pct" {% if f.regra=='pct' %}selected{% endif %}>% sobre a NF</option>
           <option value="embutido" {% if f.regra=='embutido' %}selected{% endif %}>Embutido no preço</option>
           <option value="media_se" {% if f.regra=='media_se' %}selected{% endif %}>Média SE ({{ '%.1f'|format(P.venda.frete_regiao.SE*100)|replace('.',',') }}%)</option>
         </select></td>
         <td>{{ m.pct("compra.fornecedores_frete."~i~".pct", f.pct) }} %</td>
-        <td><button type="button" class="remover" title="Remover este fornecedor da tabela">Remover</button></td>
-      </tr>{% endfor %}
+        <td><button type="button" class="remover" title="Remover este fornecedor da tabela de frete (ele continua no cadastro)">Remover</button></td>
+      </tr>
+    {%- endmacro %}
+    <table class="tab larga" id="tabFrete">
+      <tr><th style="width:48%">Fornecedor (razão social e CNPJ)</th><th>Regra {{ m.info(colunas_frete.regra) }}</th><th>Frete (% da NF)</th><th></th></tr>
+      {% for f in P.compra.fornecedores_frete %}{{ linha_frete(loop.index0, f) }}{% endfor %}
     </table>
-    <button type="button" id="addFornecedor" class="sec" style="margin-top:8px">+ Adicionar fornecedor</button>
+    <template id="modeloFrete">{{ linha_frete(999, {"nome": "", "cnpj": "", "chave": "", "apelido": "", "regra": "pct", "pct": 0}) }}</template>
+    <div class="addforn">
+      <label>Adicionar fornecedor à tabela de frete {{ m.info("Digite parte do nome ou do CNPJ e escolha na lista. A lista mostra todos os fornecedores do cadastro abaixo. Se o fornecedor não aparecer, cadastre-o primeiro no quadro 'Cadastro de fornecedores'.") }}
+        <input id="buscaForn" list="listaForn" placeholder="Buscar por razão social, nome ou CNPJ" autocomplete="off"></label>
+      <button type="button" id="addFornecedor" class="sec">+ Adicionar</button>
+      <span id="msgForn" class="msgforn"></span>
+    </div>
+    <datalist id="listaForn">{% for f in fornecedores %}<option value="{{ f.razao_social }}{% if f.cnpj %} — {{ f.cnpj }}{% endif %}">{% endfor %}</datalist>
+
+    <details class="cadforn" id="cadForn">
+      <summary>Cadastro de fornecedores (<span id="nForn">{{ fornecedores|length }}</span>) · buscar, importar ou cadastrar</summary>
+      <p class="exp">Lista de fornecedores de mercadorias, com a razão social e o CNPJ das notas fiscais de compra. Ela alimenta a busca acima. Use a busca para conferir os dados de um fornecedor.</p>
+      <div class="cadforn-barra">
+        <input id="filtroForn" placeholder="Filtrar por nome, CNPJ, cidade ou UF" autocomplete="off">
+        <label class="sec botao-arquivo">Importar NF-e de entrada (FLUXIS)<input type="file" id="arqFluxis" accept=".xls,.xml"></label>
+        {{ m.info("No FLUXIS, emita o relatório 'Analítico de NFe' com tipo de nota Entrada e exporte em Excel (.xls). O sistema lê só os emitentes pessoa jurídica das compras de mercadorias e grava razão social, CNPJ, cidade e UF. Fornecedores já cadastrados não são duplicados. Nenhum dado de cliente é gravado.") }}
+      </div>
+      <table class="tab larga" id="tabCadForn">
+        <thead><tr><th>Razão social</th><th>CNPJ</th><th>Cidade / UF</th><th>Última compra</th><th>Na tabela de frete</th></tr></thead>
+        <tbody id="corpoCadForn"></tbody>
+      </table>
+      <p class="exp" id="totForn"></p>
+      <h4>Cadastrar manualmente</h4>
+      <div class="cadforn-novo">
+        <label>CNPJ<input id="nfCnpj" placeholder="00.000.000/0000-00"></label>
+        <label class="largo">Razão social (como no cartão CNPJ)<input id="nfRazao"></label>
+        <label>Cidade<input id="nfCidade"></label>
+        <label>UF<input id="nfUf" maxlength="2"></label>
+        <button type="button" id="nfSalvar" class="sec">Cadastrar</button>
+      </div>
+      <p class="msgforn" id="msgCad"></p>
+    </details>
   </article>
 
   <article id="s4" class="card aba-pane" data-aba="s4">
@@ -267,7 +304,7 @@
     <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
     <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label><label class="chkl"><input id="stSuj" type="checkbox"> item sujeito à ST em MG</label></div>
     <div class="f2 par oculto" id="fNac">
-      <label class="largo-f2">Fornecedor<select id="fornecedor"><option value="">Outro fornecedor (frete padrão)</option>{% for f in P.compra.fornecedores_frete %}<option>{{ f.nome }}</option>{% endfor %}</select></label>
+      <label class="largo-f2">Fornecedor<select id="fornecedor"><option value="">Outro fornecedor (frete padrão)</option>{% for f in P.compra.fornecedores_frete %}<option value="{{ f.chave or f.nome }}">{{ f.apelido or f.nome }}</option>{% endfor %}</select></label>
       <label>Valor do produto na NF, sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
       <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
       <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>
@@ -288,6 +325,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>const PADROES = {{ padroes|tojson }}; const ATUAIS = {{ P|tojson }};</script>
+<script>const PADROES = {{ padroes|tojson }}; const ATUAIS = {{ P|tojson }}; let FORNECEDORES = {{ fornecedores|tojson }};</script>
 <script src="/static/app.js"></script>
 {% endblock %}

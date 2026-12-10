@@ -91,13 +91,14 @@ PADROES = {
         "st_nacional_so_mg": True,       # ST paga por guia entra no preço só em vendas dentro de MG
         "frete_compra_nacional": 0.0,   # padrão para fornecedores sem regra própria
         # regra: 'pct' = percentual sobre a NF; 'embutido' = frete já no preço; 'media_se' = frete médio GoldMed p/ Sudeste
+        # cada linha liga o fornecedor cadastrado (chave = CNPJ só com números) à regra de frete
         "fornecedores_frete": [
-            {"nome": "CIRÚRGICA FERNANDES", "regra": "pct", "pct": 0.02},
-            {"nome": "EQUILIBRIUM", "regra": "pct", "pct": 0.02},
-            {"nome": "VUELO PHARMA", "regra": "pct", "pct": 0.02},
-            {"nome": "HELIANTO", "regra": "embutido", "pct": 0.0},
-            {"nome": "CARDINAL HEALTH", "regra": "embutido", "pct": 0.0},
-            {"nome": "POOLTEX", "regra": "media_se", "pct": 0.0},
+            {"chave": "61418042000131", "cnpj": "61.418.042/0001-31", "nome": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "apelido": "CIRÚRGICA FERNANDES", "regra": "pct", "pct": 0.02},
+            {"chave": "07642426000198", "cnpj": "07.642.426/0001-98", "nome": "EQUILIBRIUM DISTRIBUIDORA DE MEDICAMENTOS LTDA", "apelido": "EQUILIBRIUM", "regra": "pct", "pct": 0.02},
+            {"chave": "04159536000105", "cnpj": "04.159.536/0001-05", "nome": "VUELO PHARMA LTDA", "apelido": "VUELO PHARMA", "regra": "pct", "pct": 0.02},
+            {"chave": "04506487000130", "cnpj": "04.506.487/0001-30", "nome": "HELIANTO FARMACEUTICA LTDA", "apelido": "HELIANTO", "regra": "embutido", "pct": 0.0},
+            {"chave": "19585158000360", "cnpj": "19.585.158/0003-60", "nome": "CARDINAL HEALTH DO BRASIL LTDA", "apelido": "CARDINAL HEALTH", "regra": "embutido", "pct": 0.0},
+            {"chave": "09107943000192", "cnpj": "09.107.943/0001-92", "nome": "POOLTEX INDUSTRIA E COMERCIO", "apelido": "POOLTEX", "regra": "media_se", "pct": 0.0},
         ],
     },
     "venda": {

@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import ajuda, banco, cambio, motor
+from . import ajuda, banco, cambio, fornecedores, motor
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -43,6 +43,8 @@ MIGRACOES = [
      "Acréscimo sobre a média do dólar corrigido de 22% para 10% (decisão da Cilmara, 10/12/2026)"),
     ("fator_composto", lambda d: d["compra"].update({"fator_modo": "soma", "fator_cambio_logistica": 0.22, "fator_cbs": 0.104, "fator_operacional": 0.20}),
      "Fator de importação passa a ser composto: 22% câmbio/logística + 10,40% CBS + 20% custos operacionais (decisão da Cilmara, 10/12/2026)"),
+    ("fornecedores_cnpj", lambda d: fornecedores.vincular_frete(d),
+     "Tabela de frete de compra vinculada à razão social e ao CNPJ de cada fornecedor (pedido da Cilmara, 10/12/2026)"),
 ]
 
 
@@ -54,6 +56,9 @@ def _migrar(v):
         return v
     dados = v["dados"]
     for i, f, n in novas:
+        if i == "fornecedores_cnpj" and all(x.get("chave") for x in dados.get("compra", {}).get("fornecedores_frete", [])):
+            feitas.append(i)  # tabela já ligada aos CNPJs
+            continue
         if i == "cambio_acrescimo_10" and dados.get("compra", {}).get("cambio_acrescimo", 0.10) != 0.22:
             feitas.append(i)  # valor já diferente de 22%: nada a corrigir
             continue
@@ -63,7 +68,13 @@ def _migrar(v):
     return banco.atual()
 
 
+SEMEADO = {"ok": False}
+
+
 def _vigente():
+    if not SEMEADO["ok"] or banco.CAMINHO != SEMEADO.get("db"):
+        fornecedores.semear()
+        SEMEADO.update(ok=True, db=banco.CAMINHO)
     v = banco.atual()
     if v is None:
         inicial = padroes()
@@ -128,7 +139,7 @@ def tela_parametros(request: Request):
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), 
-        "fator_soma": motor.fator_importacao(v["dados"], "soma"), 
+        "fator_soma": motor.fator_importacao(v["dados"], "soma"), "fornecedores": fornecedores.listar(),
         "cambio_atual": motor.cambio_efetivo(v["dados"]), "cambios": motor.cambios(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
         "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS, "colunas_frete": ajuda.COLUNAS_FRETE,
     })
@@ -165,6 +176,31 @@ async def api_cambio(request: Request):
         return JSONResponse({"erro": ESTADO_PTAX["erro"]}, status_code=503)
     valor, origem = motor.cambio_efetivo(P)
     return {"ptax": P["compra"]["ptax"], "cambio": valor, "origem": origem}
+
+
+@app.get("/api/fornecedores")
+def api_fornecedores():
+    return fornecedores.listar()
+
+
+@app.post("/api/fornecedores")
+async def api_fornecedor_novo(request: Request):
+    try:
+        f = fornecedores.cadastrar(await request.json())
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {"fornecedor": f, "lista": fornecedores.listar()}
+
+
+@app.post("/api/fornecedores/importar")
+async def api_fornecedores_importar(request: Request):
+    """Recebe o arquivo do FLUXIS no corpo da requisição. Só razão social, CNPJ, cidade e UF de PJ são gravados."""
+    bruto = await request.body()
+    try:
+        r = fornecedores.importar_fluxis(bruto.decode("utf-8", errors="ignore"))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {**r, "lista": fornecedores.listar()}
 
 
 @app.post("/api/compor")

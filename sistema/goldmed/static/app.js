@@ -132,14 +132,70 @@
       tr.querySelectorAll("[data-path]").forEach((el) => { el.dataset.path = el.dataset.path.replace(/fornecedores_frete\.\d+/, "fornecedores_frete." + i); });
     });
   }
+  const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const digitos = (x) => String(x || "").replace(/\D/g, "");
+  function chavesNaTabela() { return [...tab.querySelectorAll('[data-path$=".chave"]')].map((el) => el.value).filter(Boolean); }
+  function acharFornecedor(txt) {
+    const t = txt.trim().toUpperCase(); if (!t) return null;
+    const d = digitos(t.split("—").pop());
+    return FORNECEDORES.find((f) => `${f.razao_social}${f.cnpj ? " — " + f.cnpj : ""}`.toUpperCase() === t)
+      || (d.length === 14 && FORNECEDORES.find((f) => f.chave === d))
+      || (() => { const v = FORNECEDORES.filter((f) => f.razao_social.toUpperCase().includes(t) || (f.apelido || "").includes(t)); return v.length === 1 ? v[0] : null; })();
+  }
+  function msgForn(t, erro) { const m = document.getElementById("msgForn"); m.textContent = t; m.classList.toggle("erro", !!erro); }
   if (tab) {
-    tab.addEventListener("click", (e) => { const b = e.target.closest(".remover"); if (!b) return; b.closest("tr").remove(); renumerar(); marcarRemocao(); agenda(); });
-    document.getElementById("addFornecedor").addEventListener("click", () => {
-      const modelo = tab.querySelector("tr[data-linha]");
-      const tr = modelo.cloneNode(true);
-      tr.querySelector("input.texto").value = ""; tr.querySelector("input.texto").placeholder = "Nome do fornecedor";
-      tr.querySelector("select").value = "pct"; tr.querySelector("input.mini").value = 0;
-      tab.appendChild(tr); renumerar(); tr.querySelector("input.texto").focus(); agenda();
+    tab.addEventListener("click", (e) => { const b = e.target.closest(".remover"); if (!b) return; b.closest("tr").remove(); renumerar(); marcarRemocao(); listaCad(); agenda(); });
+    const busca = document.getElementById("buscaForn");
+    const adicionar = () => {
+      const f = acharFornecedor(busca.value);
+      if (!f) { msgForn("Escolha um fornecedor da lista (digite parte do nome ou do CNPJ). Se ele não existir, cadastre no quadro abaixo.", true); return; }
+      if (chavesNaTabela().includes(f.chave)) { msgForn(`${f.razao_social} já está na tabela.`, true); return; }
+      const tr = document.getElementById("modeloFrete").content.querySelector("tr").cloneNode(true);
+      const val = { chave: f.chave, cnpj: f.cnpj, nome: f.razao_social, apelido: f.apelido || "" };
+      tr.querySelectorAll("[data-path]").forEach((el) => { const k = el.dataset.path.split(".").pop(); if (k in val) el.value = val[k]; });
+      tr.querySelector("td.forn b").textContent = f.razao_social;
+      tr.querySelector("td.forn small").textContent = (f.cnpj ? "CNPJ " + f.cnpj : "sem CNPJ") + (f.cidade ? ` · ${f.cidade}/${f.uf}` : "");
+      tab.appendChild(tr); renumerar(); marcarRemocao(); listaCad();
+      busca.value = ""; msgForn(`${f.razao_social} adicionado. Escolha a regra de frete e salve a nova versão.`);
+      tr.querySelector("select").focus(); agenda();
+    };
+    document.getElementById("addFornecedor").addEventListener("click", adicionar);
+    busca.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } });
+  }
+  // cadastro de fornecedores: lista com busca, importação do FLUXIS e cadastro manual
+  const tabCad = document.getElementById("tabCadForn");
+  function listaCad() {
+    if (!tabCad) return;
+    const q = (document.getElementById("filtroForn").value || "").trim().toUpperCase(); const qd = digitos(q);
+    const naTab = new Set(chavesNaTabela());
+    const vis = FORNECEDORES.filter((f) => !q || [f.razao_social, f.apelido, f.cidade, f.uf].join(" ").toUpperCase().includes(q) || (qd.length >= 3 && f.chave.includes(qd)));
+    const corpo = document.getElementById("corpoCadForn"); corpo.innerHTML = "";
+    vis.forEach((f) => corpo.insertAdjacentHTML("beforeend",
+      `<tr><td class="nome">${esc(f.razao_social)}${f.apelido ? ` <small class="apel">${esc(f.apelido)}</small>` : ""}</td><td class="cnpj">${esc(f.cnpj || (f.origem === "exterior" ? "exterior (sem CNPJ)" : "—"))}</td><td>${esc(f.cidade)}${f.uf ? " / " + esc(f.uf) : ""}</td><td>${f.ultima_compra ? f.ultima_compra.split("-").reverse().join("/") : "—"}</td><td class="c">${naTab.has(f.chave) ? "sim" : ""}</td></tr>`));
+    document.getElementById("totForn").textContent = `${vis.length} de ${FORNECEDORES.length} fornecedores.`;
+    document.getElementById("nForn").textContent = FORNECEDORES.length;
+    const dl = document.getElementById("listaForn");
+    dl.innerHTML = FORNECEDORES.map((f) => `<option value="${esc(f.razao_social + (f.cnpj ? " — " + f.cnpj : ""))}">`).join("");
+  }
+  if (tabCad) {
+    listaCad();
+    document.getElementById("filtroForn").addEventListener("input", listaCad);
+    const msgCad = (t, erro) => { const m = document.getElementById("msgCad"); m.textContent = t; m.classList.toggle("erro", !!erro); };
+    document.getElementById("arqFluxis").addEventListener("change", async (e) => {
+      const arq = e.target.files[0]; if (!arq) return;
+      msgCad("Lendo o arquivo…");
+      const r = await fetch("/api/fornecedores/importar", { method: "POST", body: arq }); const d = await r.json();
+      e.target.value = "";
+      if (!r.ok) { msgCad(d.erro || "Não foi possível ler o arquivo.", true); return; }
+      FORNECEDORES = d.lista; listaCad();
+      msgCad(`Importação concluída: ${d.novos} fornecedor(es) novo(s), ${d.atualizados} com data de última compra atualizada.`);
+    });
+    document.getElementById("nfSalvar").addEventListener("click", async () => {
+      const corpo = { cnpj: $("#nfCnpj").value, razao_social: $("#nfRazao").value, cidade: $("#nfCidade").value, uf: $("#nfUf").value };
+      const r = await fetch("/api/fornecedores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); const d = await r.json();
+      if (!r.ok) { msgCad(d.erro, true); return; }
+      FORNECEDORES = d.lista; listaCad(); ["#nfCnpj", "#nfRazao", "#nfCidade", "#nfUf"].forEach((id) => ($(id).value = ""));
+      msgCad(`${d.fornecedor.razao_social} cadastrado. Agora ele aparece na busca "Adicionar fornecedor à tabela de frete".`);
     });
   }
   function marcarRemocao() { const n = tab.querySelectorAll("tr[data-linha]").length; document.getElementById("addFornecedor").classList.toggle("mudou", n !== ATUAIS.compra.fornecedores_frete.length); }

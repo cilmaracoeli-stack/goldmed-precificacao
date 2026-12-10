@@ -30,3 +30,37 @@ def test_migracao_acrescimo_22_para_10(tmp_path, monkeypatch):
     assert len(banco.historico()) == 3  # versão antiga + 2 migrações
     c.get("/api/parametros")
     assert len(banco.historico()) == 3  # só uma vez
+
+
+def test_migracao_frete_vincula_cnpj_e_razao_social(tmp_path, monkeypatch):
+    from goldmed import banco
+    from goldmed.padroes import padroes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "f.db"))
+    antigo = padroes()
+    antigo["compra"]["fornecedores_frete"] = [{"nome": "CIRÚRGICA FERNANDES", "regra": "pct", "pct": 0.02},
+                                              {"nome": "POOLFIX", "regra": "media_se", "pct": 0.0}]
+    banco.salvar(antigo, "Cilmara", "versão anterior")
+    from goldmed.app import app
+    c = TestClient(app)
+    linhas = c.get("/api/parametros").json()["dados"]["compra"]["fornecedores_frete"]
+    assert linhas[0]["cnpj"] == "61.418.042/0001-31" and linhas[0]["nome"].startswith("CIRURGICA FERNANDES")
+    assert linhas[1]["chave"] == "09107943000192" and linhas[1]["nome"] == "POOLTEX INDUSTRIA E COMERCIO"
+    assert "CNPJ" in banco.historico()[0]["nota"]
+    lista = c.get("/api/fornecedores").json()
+    assert len(lista) >= 30 and all(len(f["cnpj"]) in (0, 18) for f in lista)
+
+
+def test_importa_fluxis_so_pj_de_compra(tmp_path, monkeypatch):
+    from goldmed import banco
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "i.db"))
+    cab = "".join(f"<Cell><Data>{h}</Data></Cell>" for h in ["#", "#Ent", "Entidade", "CpfCnpj", "Cidade", "Estado", "I.E", "Dt Emissão", "Utilização"])
+    def linha(*v): return "<Row>" + "".join(f"<Cell><Data>{x}</Data></Cell>" for x in v) + "</Row>"
+    xml = "<Row>" + cab + "</Row>" + linha(1, 9, "NOVO FORNECEDOR LTDA", "11.222.333/0001-81", "Curitiba", "PR", "", "2026-12-01T00:00:00", "Compra Mercadorias") \
+        + linha(2, 8, "Fulano de Tal", "123.456.789-09", "BH", "MG", "", "2026-12-01T00:00:00", "Devolução de venda - Entrada") \
+        + linha(3, 7, "OUTRA LTDA", "06.065.466/0001-51", "BH", "MG", "", "2026-12-01T00:00:00", "Compra Uso e Consumo")
+    from goldmed.app import app
+    c = TestClient(app)
+    r = c.post("/api/fornecedores/importar", content=xml.encode()).json()
+    assert r["novos"] == 1 and any(f["cnpj"] == "11.222.333/0001-81" for f in r["lista"])
+    assert not any("Fulano" in f["razao_social"] or f["cnpj"] == "06.065.466/0001-51" for f in r["lista"])
+    assert c.post("/api/fornecedores", json={"cnpj": "11.222.333/0001-80", "razao_social": "X LTDA"}).status_code == 400

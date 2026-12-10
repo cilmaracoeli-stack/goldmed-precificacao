@@ -126,6 +126,7 @@ def test_frete_por_fornecedor():
     assert f("CIRÚRGICA FERNANDES") == pytest.approx(100 + 2 - 12)
     assert f("HELIANTO") == pytest.approx(100 - 12)
     assert f("POOLTEX") == pytest.approx(100 + 4.5 - 12)
+    assert f("61.418.042/0001-31") == pytest.approx(100 + 2 - 12)  # pelo CNPJ
     assert f("OUTRO") == pytest.approx(100 - 12)
 
 
