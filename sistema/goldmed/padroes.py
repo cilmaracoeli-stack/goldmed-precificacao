@@ -102,22 +102,31 @@ PADROES = {
         ],
     },
     "venda": {
-        "comissao": 0.05,
-        "comissao_licitacao": 0.06,
         "comissao_sobre_cbs": False,
         "taxa_financeira_mes": 0.015,
         "outras_despesas": 0.005,
         "frete_regiao": {"MG": 0.06, "SE": 0.045, "S": 0.04, "CO": 0.055, "NE": 0.06, "N": 0.06},
         "pedido_minimo": {"MG": 800, "SE": 1500, "Outras": 2500},
     },
+    # comissão por perfil de vendedor (decisão da Cilmara, 10/12/2026). Se o vendedor reduzir a margem
+    # de contribuição na proposta, a comissão cai na mesma proporção.
+    "comissoes": {
+        "perfis": [
+            {"id": "representante", "nome": "Representante comercial", "membros": "Evandro, Distrigold, Hosmed, Cilmara", "comissao": 0.05, "comissao_licitacao": 0.06},
+            {"id": "interno", "nome": "Vendedor interno", "membros": "", "comissao": 0.02, "comissao_licitacao": 0.06},
+            {"id": "externo", "nome": "Vendedor externo", "membros": "", "comissao": 0.02, "comissao_licitacao": 0.06},
+        ],
+        "padrao_tabela": "representante",
+        "reducao_proporcional": True,
+    },
     "clientes": [
-        {"id": "rev_var", "nome": "Revenda Varejista (Cirúrgica)", "mc_imp": 0.25, "mc_nac": 0.17, "prazo": 30, "frete_ad": 0.0, "revenda": True},
-        {"id": "rev_atac", "nome": "Revenda Atacadista (Distribuidor)", "mc_imp": 0.18, "mc_nac": 0.13, "prazo": 45, "frete_ad": 0.0, "revenda": True},
-        {"id": "clinica", "nome": "Clínica / Home Care", "mc_imp": 0.32, "mc_nac": 0.18, "prazo": 30, "frete_ad": 0.0, "revenda": False},
-        {"id": "hospital", "nome": "Hospitalar", "mc_imp": 0.26, "mc_nac": 0.13, "prazo": 60, "frete_ad": 0.0, "revenda": False},
-        {"id": "licitacao", "nome": "Licitação Pública", "mc_imp": 0.31, "mc_nac": 0.18, "prazo": 0, "frete_ad": 0.01, "revenda": False},
-        {"id": "pf", "nome": "Pessoa Física", "mc_imp": 0.42, "mc_nac": 0.25, "prazo": 0, "frete_ad": 0.005, "revenda": False},
-        {"id": "piso", "nome": "Preço Mínimo (piso)", "mc_imp": 0.15, "mc_nac": 0.08, "prazo": 30, "frete_ad": 0.0, "revenda": False},
+        {"id": "rev_var", "nome": "Revenda Varejista (Cirúrgica)", "mc_imp": 0.25, "mc_nac": 0.17, "prazo": 30, "frete_ad": 0.0, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": True},
+        {"id": "rev_atac", "nome": "Revenda Atacadista (Distribuidor)", "mc_imp": 0.18, "mc_nac": 0.13, "prazo": 45, "frete_ad": 0.0, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": True},
+        {"id": "clinica", "nome": "Clínica / Home Care", "mc_imp": 0.32, "mc_nac": 0.18, "prazo": 30, "frete_ad": 0.0, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": False},
+        {"id": "hospital", "nome": "Hospitalar", "mc_imp": 0.26, "mc_nac": 0.13, "prazo": 60, "frete_ad": 0.0, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": False},
+        {"id": "licitacao", "nome": "Licitação Pública", "mc_imp": 0.31, "mc_nac": 0.18, "prazo": 0, "frete_ad": 0.01, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": False},
+        {"id": "pf", "nome": "Pessoa Física", "mc_imp": 0.42, "mc_nac": 0.25, "prazo": 0, "frete_ad": 0.005, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": False},
+        {"id": "piso", "nome": "Preço Mínimo (piso)", "mc_imp": 0.15, "mc_nac": 0.08, "prazo": 30, "frete_ad": 0.0, "mc_min_imp": 0.15, "mc_min_nac": 0.08, "revenda": False},
     ],
     "capag": [
         {"c": "A", "premio": 0.0, "prazo": 30}, {"c": "B", "premio": 0.015, "prazo": 45},
@@ -168,6 +177,11 @@ def completar(dados):
     for f in dados.get("compra", {}).get("fornecedores_frete", []):
         if str(f.get("nome", "")).upper().startswith("POOLFIX"):
             f["nome"] = "POOLTEX"  # confirmado pela Cilmara em 10/12/2026
+    # campos novos dos tipos de cliente (lista): completa pelo id
+    cb = {x["id"]: x for x in base["clientes"]}
+    for x in dados.get("clientes", []):
+        for k, v in cb.get(x.get("id"), {"mc_min_imp": 0.15, "mc_min_nac": 0.08}).items():
+            x.setdefault(k, v)
     nomes = {x["id"]: x["nome"] for x in base["perfis"]}
     for x in dados.get("perfis", []):
         if x.get("id") in nomes:

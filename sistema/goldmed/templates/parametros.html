@@ -222,9 +222,27 @@
   <article id="s4" class="card aba-pane" data-aba="s4">
     <h2><span>4</span> Despesas de venda e frete</h2>
     {{ m.intro("s4") }}
+    <h3>Perfis de comissão</h3>
+    <p class="formula">Comissão na proposta = comissão do perfil × (margem da proposta ÷ margem do tipo de cliente), quando o vendedor reduz a margem<br>Ex.: representante 5%, margem do hospital 26%, proposta com 20% → comissão 5% × 20 ÷ 26 = 3,85%</p>
+    <div class="perfis-com">
+      {% for v in P.comissoes.perfis %}{% set i = loop.index0 %}
+      <div class="perfil-com">
+        <h4>{{ v.nome }}</h4>
+        <label class="membros">Quem está neste perfil {{ m.info(textos.get("comissoes.membros")) }}
+          <input data-path="comissoes.perfis.{{ i }}.membros" data-tipo="txt" value="{{ v.membros }}" placeholder="nomes separados por vírgula"></label>
+        <div class="par-com">
+          <label>Vendas em geral {{ m.info(textos.get("comissoes.comissao")) }}<span>{{ m.pct("comissoes.perfis."~i~".comissao", v.comissao) }} %</span></label>
+          <label>Licitação {{ m.info(textos.get("comissoes.comissao_licitacao")) }}<span>{{ m.pct("comissoes.perfis."~i~".comissao_licitacao", v.comissao_licitacao) }} %</span></label>
+        </div>
+      </div>{% endfor %}
+    </div>
+    <div class="cols3" style="margin-top:10px">
+      {{ m.campo("comissoes.reducao_proporcional", "Reduzir a comissão junto com a margem", P.comissoes.reducao_proporcional, "bool", "Na mesma proporção da redução da margem") }}
+      <div class="campo"><span class="rot">Perfil usado na tabela de preços {{ m.info(textos.get("comissoes.padrao_tabela")) }}</span>
+        <select data-path="comissoes.padrao_tabela" data-tipo="txt">{% for v in P.comissoes.perfis %}<option value="{{ v.id }}" {% if v.id==P.comissoes.padrao_tabela %}selected{% endif %}>{{ v.nome }}</option>{% endfor %}</select></div>
+    </div>
+    <h3>Outras despesas de venda</h3>
     <div class="cols4">
-      {{ m.campo("venda.comissao", "Comissão geral", P.venda.comissao) }}
-      {{ m.campo("venda.comissao_licitacao", "Comissão licitação", P.venda.comissao_licitacao) }}
       {{ m.campo("venda.taxa_financeira_mes", "Custo financeiro ao mês", P.venda.taxa_financeira_mes) }}
       {{ m.campo("venda.outras_despesas", "Outras despesas variáveis", P.venda.outras_despesas) }}
       {{ m.campo("venda.comissao_sobre_cbs", "Comissão incide sobre a CBS", P.venda.comissao_sobre_cbs, "bool", "Hoje: não") }}
@@ -256,6 +274,14 @@
         <td class="c"><input type="checkbox" data-path="clientes.{{ i }}.revenda" data-tipo="bool" {% if c.revenda %}checked{% endif %}></td></tr>
       {% endfor %}
     </table>
+    <h3>Margem mínima e desconto máximo</h3>
+    <table class="tab">
+      <tr><th>Tipo de cliente</th><th>MC mínima importado {{ m.info(colunas.mc_min) }}</th><th>MC mínima nacional {{ m.info(colunas.mc_min) }}</th></tr>
+      {% for c in P.clientes %}{% set i = loop.index0 %}{% if c.id != 'piso' %}
+      <tr><td class="nome">{{ c.nome }}</td><td>{{ m.pct("clientes."~i~".mc_min_imp", c.mc_min_imp) }} %</td><td>{{ m.pct("clientes."~i~".mc_min_nac", c.mc_min_nac) }} %</td></tr>
+      {% endif %}{% endfor %}
+    </table>
+    <p class="exp">Desconto máximo da tabela: o vendedor pode reduzir a margem até a MC mínima do tipo de cliente. O sistema converte isso em desconto máximo para cada produto (muda com o custo, o ICMS e o frete de cada item) e mostra no teste da composição. A comissão cai junto, na mesma proporção.</p>
     <h3>Licitação · CAPAG do órgão</h3>
     <table class="tab"><tr><th>CAPAG</th>{% for k in P.capag %}<th>{{ k.c }}</th>{% endfor %}</tr>
       <tr><td class="nome">Prêmio de risco</td>{% for k in P.capag %}<td>{{ m.pct("capag."~loop.index0~".premio", k.premio) }}</td>{% endfor %}</tr>
@@ -317,7 +343,8 @@
       <label>Destinatário<select id="perfil">{% for p in P.perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
       <label>Tipo de cliente<select id="cliente">{% for c in P.clientes %}<option value="{{ c.id }}" {% if c.id=='hospital' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>
       <label>CAPAG (só licitação)<select id="capag">{% for k in P.capag %}<option>{{ k.c }}</option>{% endfor %}</select></label>
-      <label>Margem (%)<input id="margem" type="number" step="any" placeholder="vazio = margem do tipo"></label>
+      <label>Vendedor (perfil de comissão)<select id="vendedor">{% for v in P.comissoes.perfis %}<option value="{{ v.id }}" {% if v.id==P.comissoes.padrao_tabela %}selected{% endif %}>{{ v.nome }}</option>{% endfor %}</select></label>
+      <label>Margem da proposta (%)<input id="margem" type="number" step="any" placeholder="vazio = margem do tipo"></label>
     </div>
     <div id="res"></div>
   </div>

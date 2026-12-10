@@ -157,3 +157,27 @@ def test_fator_importacao_soma_dos_percentuais():
     assert motor.fator_importacao(p) == pytest.approx(1.474)
     c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
     assert c["custo"] == pytest.approx(10 * motor.cambio_efetivo(p)[0] * 1.474)
+
+
+def test_comissao_por_perfil_e_reducao_proporcional():
+    it = {"canal": "importado", "fob_usd": 10}
+    v = {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}
+    rep = motor.compor(P(), it, {**v, "vendedor": "representante"})
+    interno = motor.compor(P(), it, {**v, "vendedor": "interno"})
+    lic = motor.compor(P(), it, {**v, "cliente": "licitacao", "vendedor": "interno"})
+    assert rep["comissao"]["aplicada"] == pytest.approx(0.05) and interno["comissao"]["aplicada"] == pytest.approx(0.02)
+    assert lic["comissao"]["aplicada"] == pytest.approx(0.06)
+    assert interno["preco_sem_cbs"] < rep["preco_sem_cbs"]
+    red = motor.compor(P(), it, {**v, "vendedor": "representante", "margem": 0.20})
+    assert red["comissao"]["aplicada"] == pytest.approx(0.05 * 0.20 / 0.26)
+    assert red["tabela"]["preco_tabela"] == pytest.approx(rep["preco_sem_cbs"])
+    assert 0 < red["tabela"]["desconto"] < red["tabela"]["desconto_max"]
+
+
+def test_desconto_maximo_pela_margem_minima():
+    it = {"canal": "importado", "fob_usd": 10}
+    v = {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital", "vendedor": "representante"}
+    no_min = motor.compor(P(), it, {**v, "margem": 0.15})
+    assert no_min["tabela"]["desconto"] == pytest.approx(no_min["tabela"]["desconto_max"])
+    abaixo = motor.compor(P(), it, {**v, "margem": 0.10})
+    assert any("abaixo da mínima" in a for a in abaixo["avisos"])

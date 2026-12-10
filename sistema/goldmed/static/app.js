@@ -50,7 +50,7 @@
       item.origem_importada = $("#origImp").checked;
     }
     const m = num("#margem");
-    const venda = { uf: $("#uf").value, perfil: $("#perfil").value, cliente: $("#cliente").value, capag: $("#capag").value, margem: m == null ? null : m / 100 };
+    const venda = { uf: $("#uf").value, perfil: $("#perfil").value, cliente: $("#cliente").value, capag: $("#capag").value, vendedor: $("#vendedor").value, margem: m == null ? null : m / 100 };
     const r = await fetch("/api/compor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados: P, item, venda }) });
     const d = await r.json();
     if (d.erro) { $("#res").innerHTML = `<p class="erro">${d.erro}</p>`; return; }
@@ -72,6 +72,14 @@
     if (d.ibs_rs) h += `<tr><td>IBS de teste</td><td></td><td>${fmtR(d.ibs_rs)}</td></tr>`;
     if (d.st_venda) h += `<tr><td>ICMS-ST por fora</td><td></td><td>${fmtR(d.st_venda)}</td></tr>`;
     h += `<tr class="dest"><td>Total da nota (o cliente paga)</td><td></td><td>${fmtR(d.total_nota)}</td></tr></table>`;
+    const tb = d.tabela, cm = d.comissao;
+    h += `<h3>3. Tabela, desconto e comissão</h3><table class="res">`;
+    h += `<tr><td>Preço de tabela (margem ${fmtP(tb.mc_padrao)})</td><td>${fmtR(tb.preco_tabela)}</td></tr>`;
+    h += `<tr><td>Preço mínimo (margem mínima ${fmtP(tb.mc_min)})</td><td>${fmtR(tb.preco_minimo)}</td></tr>`;
+    h += `<tr class="tot"><td>Desconto máximo deste produto</td><td>${fmtP(tb.desconto_max)}</td></tr>`;
+    if (Math.abs(tb.desconto) > 1e-6) h += `<tr class="${tb.desconto > tb.desconto_max + 1e-9 ? "fora" : ""}"><td>Desconto desta proposta</td><td>${fmtP(tb.desconto)}</td></tr>`;
+    h += `<tr><td>Comissão · ${cm.perfil}</td><td>${fmtP(cm.base)}${cm.fator < 0.9999 ? ` → <b>${fmtP(cm.aplicada)}</b>` : ""}</td></tr></table>`;
+    if (cm.fator < 0.9999) h += `<p class="nota">A margem caiu para ${fmtP(tb.mc_padrao * cm.fator)} de ${fmtP(tb.mc_padrao)}, então a comissão caiu na mesma proporção (× ${fmtN(cm.fator)}).</p>`;
     h += `<div class="kpis"><div><small>Markup sobre o custo</small><b>${fmtN(d.markup)}×</b></div><div><small>Margem</small><b>${fmtR(d.margem_rs)}</b></div><div><small>ICMS destacado</small><b>${fmtP(d.icms_destacado_pct)} · ${fmtR(d.icms_destacado_rs)}</b></div>`;
     if (d.difal_pct) h += `<div><small>DIFAL na nota da GoldMed</small><b>${fmtP(d.difal_pct)}</b></div>`;
     h += `<div><small>CBS a recolher</small><b>${fmtR(d.cbs_a_recolher)}</b>${d.credito_cbs_compra ? `<small>após crédito de ${fmtR(d.credito_cbs_compra)}</small>` : ""}</div></div>`;

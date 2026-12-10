@@ -229,19 +229,29 @@ def compor(P, item, venda):
     fator_base_icms = (1 + cbs) if f["cbs_na_base_icms"] else 1.0
 
     # ---------- percentuais sobre o preço sem CBS ----------
-    com = vd["comissao_licitacao"] if lic else vd["comissao"]
+    cm = P["comissoes"]
+    vend = _por_id(cm["perfis"], "id", venda.get("vendedor") or cm["padrao_tabela"])
+    com_base = vend["comissao_licitacao"] if lic else vend["comissao"]
     if vd["comissao_sobre_cbs"]:
-        com = com * (1 + cbs)
+        com_base = com_base * (1 + cbs)
     prazo = cap["prazo"] if lic else cli["prazo"]
+    mc_padrao = cli["mc_imp"] if imp else cli["mc_nac"]
+    mc_min = cli["mc_min_imp"] if imp else cli["mc_min_nac"]
     mc = venda.get("margem")
-    if mc in (None, ""):
-        mc = cli["mc_imp"] if imp else cli["mc_nac"]
-    mc = float(mc)
+    mc = mc_padrao if mc in (None, "") else float(mc)
+
+    def com_para(m):
+        """Comissão reduzida na mesma proporção da redução da margem (nunca aumenta)."""
+        if cm["reducao_proporcional"] and mc_padrao > 0 and m < mc_padrao:
+            return com_base * max(m, 0) / mc_padrao
+        return com_base
+
+    com = com_para(mc)
     partes = [
         ("icms", "ICMS efetivo" + (" + DIFAL" if difal else "") + (" (base com CBS)" if f["cbs_na_base_icms"] and (icms_ef or difal) else ""), (icms_ef + difal) * fator_base_icms),
         ("irpj", "IRPJ", f["irpj"]),
         ("csll", "CSLL", f["csll"]),
-        ("com", "Comissão" + (" licitação" if lic else ""), com),
+        ("com", f"Comissão · {vend['nome'].lower()}" + (" (licitação)" if lic else "") + (" reduzida com a margem" if com < com_base - 1e-12 else ""), com),
         ("frete", "Frete " + ("MG" if mg else u["reg"]) + (" + adicional do tipo de cliente" if cli["frete_ad"] else ""), frete_pct(P, sigla) + cli["frete_ad"]),
         ("fin", f"Custo financeiro ({prazo} dias)", prazo / 30 * vd["taxa_financeira_mes"]),
         ("risco", f"Prêmio de risco CAPAG {cap['c']}", cap["premio"] if lic else 0.0),
@@ -258,6 +268,20 @@ def compor(P, item, venda):
     if compra["st"] and not st_rep:
         avisos.append("ST paga por guia na compra não entra no preço fora de MG: a GoldMed pede a restituição.")
     preco = custo / (1 - soma) + st_rep
+
+    # ---------- tabela, desconto máximo e comissão ----------
+    fixos = soma - mc - com
+
+    def preco_com(m):
+        t = fixos + m + com_para(m)
+        return custo / (1 - t) + st_rep if t < 1 else None
+
+    preco_tab = preco_com(mc_padrao)
+    preco_min = preco_com(min(mc_min, mc_padrao))
+    desc_max = 1 - preco_min / preco_tab if preco_tab and preco_min else 0.0
+    desc = 1 - preco / preco_tab if preco_tab else 0.0
+    if mc < mc_min - 1e-9:
+        avisos.append(f"Margem abaixo da mínima do tipo de cliente ({mc_min*100:.1f}%): o desconto passa do máximo permitido ({desc_max*100:.1f}%).".replace(".", ","))
 
     # ---------- por fora ----------
     cbs_rs = preco * cbs
@@ -301,5 +325,8 @@ def compor(P, item, venda):
         "markup": preco / custo,
         "margem_rs": (preco - st_rep) * mc,
         "exonerado": {"com_icms": preco / (1 - ic["mg_destaca"]), "desonerado": preco / (1 - ic["mg_destaca"]) * ic["mg_destaca"]} if perfil["exonerado"] else None,
+        "comissao": {"perfil": vend["nome"], "base": com_base, "aplicada": com, "fator": com / com_base if com_base else 1.0},
+        "tabela": {"mc_padrao": mc_padrao, "mc_min": mc_min, "preco_tabela": preco_tab, "preco_minimo": preco_min,
+                   "desconto_max": desc_max, "desconto": desc},
         "avisos": avisos,
     }
