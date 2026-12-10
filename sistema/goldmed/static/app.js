@@ -1,0 +1,97 @@
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const fmtR = (v) => "R$ " + (v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtP = (v, c = 2) => ((v || 0) * 100).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }) + "%";
+  const fmtN = (v) => (v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+  let canal = "importado";
+
+  function ler(el) {
+    const t = el.dataset.tipo;
+    if (t === "bool") return el.checked;
+    if (t === "txt") return el.value;
+    const n = parseFloat(el.value);
+    if (!isFinite(n)) return 0;
+    return t === "pct" ? Math.round(n * 1e6) / 1e8 : n;
+  }
+  function pega(obj, path) { return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj); }
+  function poe(obj, path, v) {
+    const ks = path.split("."); let o = obj;
+    ks.slice(0, -1).forEach((k) => { o = o[k]; });
+    o[ks[ks.length - 1]] = v;
+  }
+  function coletar() {
+    const P = JSON.parse(JSON.stringify(ATUAIS));
+    document.querySelectorAll("[data-path]").forEach((el) => {
+      const v = ler(el); poe(P, el.dataset.path, v);
+      const orig = pega(ATUAIS, el.dataset.path);
+      const mudou = typeof v === "number" ? Math.abs(v - orig) > 1e-9 : v !== orig;
+      (el.closest(".campo") || el).classList.toggle("mudou", mudou);
+    });
+    return P;
+  }
+  const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+
+  function linha(n, v, cls = "") { return `<tr class="${cls}"><td>${n}</td><td>${v}</td></tr>`; }
+
+  async function compor() {
+    const P = coletar();
+    const item = { canal, enquadramento: $("#enq").value };
+    if (canal === "importado") item.fob_usd = num("#fob");
+    else {
+      item.nf_valor = num("#nf"); item.ipi = num("#ipi") || 0; item.st_compra = num("#stc") || 0;
+      const a = num("#aliqc"); item.aliq_icms_compra = a == null ? null : a / 100;
+      item.origem_importada = $("#origImp").checked;
+    }
+    const m = num("#margem");
+    const venda = { uf: $("#uf").value, perfil: $("#perfil").value, cliente: $("#cliente").value, capag: $("#capag").value, margem: m == null ? null : m / 100 };
+    const r = await fetch("/api/compor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados: P, item, venda }) });
+    const d = await r.json();
+    if (d.erro) { $("#res").innerHTML = `<p class="erro">${d.erro}</p>`; return; }
+    let h = `<h3>Preço de compra</h3><table class="res">`;
+    d.compra.linhas.forEach(([n, v, t]) => {
+      h += linha(n, t === "brl" ? fmtR(v) : t === "usd" ? "US$ " + fmtN(v) : fmtN(v), n.startsWith("Custo") ? "tot" : "");
+    });
+    h += `</table><p class="nota">${d.compra.nota}</p>`;
+    h += `<h3>Preço de venda <span class="regra">${d.regra_icms}</span></h3><table class="res">`;
+    d.partes.forEach((p) => { h += `<tr><td>${p.nome}</td><td>${fmtP(p.pct)}</td><td>${fmtR(p.rs)}</td></tr>`; });
+    h += `<tr class="tot"><td>Soma sobre o preço</td><td>${fmtP(d.soma_pct)}</td><td></td></tr>`;
+    if (d.st_compra_repasse) h += `<tr><td>Repasse da ST da compra</td><td></td><td>${fmtR(d.st_compra_repasse)}</td></tr>`;
+    h += `<tr class="dest"><td>Preço sem CBS</td><td></td><td>${fmtR(d.preco_sem_cbs)}</td></tr>`;
+    h += `<tr><td>CBS por fora</td><td>${fmtP(d.cbs_pct)}</td><td>${fmtR(d.cbs_rs)}</td></tr>`;
+    if (d.ibs_rs) h += `<tr><td>IBS de teste</td><td></td><td>${fmtR(d.ibs_rs)}</td></tr>`;
+    if (d.st_venda) h += `<tr><td>ICMS-ST por fora</td><td></td><td>${fmtR(d.st_venda)}</td></tr>`;
+    h += `<tr class="dest"><td>Total da nota</td><td></td><td>${fmtR(d.total_nota)}</td></tr></table>`;
+    h += `<div class="kpis"><div><small>Markup sobre o custo</small><b>${fmtN(d.markup)}×</b></div><div><small>Margem</small><b>${fmtR(d.margem_rs)}</b></div><div><small>ICMS destacado</small><b>${fmtP(d.icms_destacado_pct)} · ${fmtR(d.icms_destacado_rs)}</b></div>`;
+    if (d.difal_pct) h += `<div><small>DIFAL</small><b>${fmtP(d.difal_pct)}</b></div>`;
+    h += `<div><small>CBS a recolher</small><b>${fmtR(d.cbs_a_recolher)}</b>${d.credito_cbs_compra ? `<small>após crédito de ${fmtR(d.credito_cbs_compra)}</small>` : ""}</div></div>`;
+    h += `<details><summary>Como a CBS foi calculada</summary><table class="res">${d.cbs_passos.map(([n, v]) => linha(n, fmtP(v))).join("")}${linha("Alíquota aplicada", fmtP(d.cbs_pct), "tot")}</table></details>`;
+    if (d.exonerado) h += `<p class="nota">ICMS exonerado: preço com ICMS ${fmtR(d.exonerado.com_icms)}, ICMS desonerado ${fmtR(d.exonerado.desonerado)}.</p>`;
+    d.avisos.forEach((a) => { h += `<p class="aviso">${a}</p>`; });
+    $("#res").innerHTML = h;
+  }
+
+  let t;
+  const agenda = () => { clearTimeout(t); t = setTimeout(compor, 150); };
+  document.addEventListener("input", agenda);
+  document.addEventListener("change", agenda);
+  document.querySelectorAll("#canal button").forEach((b) => b.addEventListener("click", () => {
+    canal = b.dataset.v;
+    document.querySelectorAll("#canal button").forEach((x) => x.classList.toggle("on", x === b));
+    $("#fImp").classList.toggle("oculto", canal !== "importado");
+    $("#fNac").classList.toggle("oculto", canal === "importado");
+    agenda();
+  }));
+  const bs = $("#usarSenado");
+  if (bs) bs.addEventListener("click", () => {
+    const el = document.querySelector('[data-path="federais.cbs"]');
+    el.value = +(ATUAIS.federais.cbs_referencia_senado * 100).toFixed(4); agenda();
+    $("#alertaCbs").classList.add("feito");
+  });
+  async function salvar(dados, nota) {
+    const r = await fetch("/api/parametros", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados, autor: $("#autor").value, nota }) });
+    if (r.ok) location.reload(); else alert("Não foi possível salvar.");
+  }
+  $("#salvar").addEventListener("click", () => salvar(coletar(), $("#nota").value || "Ajuste de parâmetros"));
+  $("#padroes").addEventListener("click", () => { if (confirm("Criar nova versão com os valores padrão?")) salvar(PADROES, "Restaurados os padrões"); });
+  compor();
+})();

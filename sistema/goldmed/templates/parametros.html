@@ -1,0 +1,240 @@
+{% macro campo(path, label, valor, tipo="pct", ajuda="", casas=2) -%}
+<label class="campo{% if path in validar %} validar{% endif %}">
+  <span class="rot">{{ label }}{% if path in validar %} <em class="tag">validar com contador</em>{% endif %}</span>
+  {% if tipo == "bool" %}
+  <span class="chk"><input type="checkbox" data-path="{{ path }}" data-tipo="bool" {% if valor %}checked{% endif %}> {{ ajuda }}</span>
+  {% else %}
+  <span class="inp"><input type="number" step="any" data-path="{{ path }}" data-tipo="{{ tipo }}"
+    value="{{ ('%.4f'|format(valor*100)|float) if tipo=='pct' else valor }}">{% if tipo=="pct" %}<i>%</i>{% elif tipo=="brl" %}<i>R$</i>{% elif tipo=="dias" %}<i>dias</i>{% endif %}</span>
+  {% if ajuda %}<small>{{ ajuda }}</small>{% endif %}
+  {% endif %}
+</label>
+{%- endmacro %}
+{% macro pct(path, valor, cls="") -%}
+<input class="mini {{ cls }}" type="number" step="any" data-path="{{ path }}" data-tipo="pct" value="{{ '%.4f'|format(valor*100)|float }}">
+{%- endmacro %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parâmetros de composição do preço · GoldMed</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><b>GoldMed</b> Precificação <span class="cen">Lucro Real com CBS · 2027</span></div>
+  <nav><a class="ativo" href="/parametros">Parâmetros</a><a class="off" title="Próxima etapa">Propostas de fornecedores</a><a class="off" title="Próxima etapa">Clientes e CNPJ</a><a class="off" title="Próxima etapa">Tabela de preços</a></nav>
+</header>
+
+<div class="barra">
+  <div>
+    <h1>Parâmetros de composição do preço de compra e de venda</h1>
+    <p class="sub">Versão nº {{ v.id }} · salva em {{ v.criado_em.replace('T',' ') }}{% if v.autor %} por {{ v.autor }}{% endif %}{% if v.nota %} · “{{ v.nota }}”{% endif %}</p>
+  </div>
+  <div class="acoes">
+    <input id="autor" placeholder="Seu nome" value="">
+    <input id="nota" placeholder="O que mudou nesta versão" class="largo">
+    <button id="salvar" class="prim">Salvar nova versão</button>
+    <button id="padroes">Restaurar padrões</button>
+  </div>
+</div>
+
+{% if P.federais.cbs != P.federais.cbs_referencia_senado %}
+<div class="alerta" id="alertaCbs">
+  <span><b>CBS 2027:</b> o sistema usa <b>{{ '%.2f'|format(P.federais.cbs*100)|replace('.',',') }}%</b>. Em 09/12/2026 o Senado fixou a alíquota de referência em 10,5% (CBS <b>{{ '%.2f'|format(P.federais.cbs_referencia_senado*100)|replace('.',',') }}%</b> + IBS 0,1%). Confirme com o contador antes de publicar a tabela.</span>
+  <button id="usarSenado">Usar {{ '%.2f'|format(P.federais.cbs_referencia_senado*100)|replace('.',',') }}%</button>
+</div>
+{% endif %}
+
+<main class="grade">
+<section class="params">
+
+  <nav class="abas">
+    <a href="#s1">1 · CBS e federais</a><a href="#s2">2 · ICMS</a><a href="#s3">3 · Custo de compra</a>
+    <a href="#s4">4 · Despesas e frete</a><a href="#s5">5 · Tipos de cliente</a><a href="#s6">6 · Perfil do destinatário</a><a href="#s7">7 · ICMS por UF</a>
+  </nav>
+
+  <article id="s1" class="card">
+    <h2><span>1</span> CBS e tributos federais</h2>
+    <p class="exp">Lucro Real com CBS. PIS e COFINS deixam de existir em 2027. A CBS é cobrada por fora do preço, e a comissão não incide sobre ela.</p>
+    <div class="cols3">
+      {{ campo("federais.cbs", "CBS · alíquota em uso", P.federais.cbs, ajuda="Painel anterior: 11,35%") }}
+      {{ campo("federais.cbs_referencia_senado", "CBS · referência do Senado (09/12/2026)", P.federais.cbs_referencia_senado, ajuda="PRS 76/2026: 10,5% = CBS 10,4% + IBS 0,1%") }}
+      {{ campo("federais.ibs_teste", "IBS de teste 2027", P.federais.ibs_teste) }}
+      {{ campo("federais.ibs_no_preco", "IBS entra no preço", P.federais.ibs_no_preco, "bool", "Destacar e cobrar o IBS de teste (hoje: não)") }}
+      {{ campo("federais.irpj", "IRPJ sobre a receita", P.federais.irpj, ajuda="Mantido no preço por decisão da Cilmara") }}
+      {{ campo("federais.csll", "CSLL sobre a receita", P.federais.csll) }}
+    </div>
+    <h3>Reduções da LC 214/2025</h3>
+    <div class="cols3">
+      {{ campo("federais.red_anexo_iv", "Redução Anexo IV (dispositivos médicos)", P.federais.red_anexo_iv) }}
+      {{ campo("federais.red_anexo_xii_publico", "Anexo XII para órgão público e CEBAS", P.federais.red_anexo_xii_publico, ajuda="100% = alíquota zero") }}
+      {{ campo("federais.redutor_compras_gov", "Redutor de compras governamentais 2027", P.federais.redutor_compras_gov, ajuda="Adm. direta, autarquias e fundações; vale mesmo fora dos anexos") }}
+      {{ campo("federais.redutor_cumulativo", "Redutor cumulativo com o anexo", P.federais.redutor_cumulativo, "bool", "Aplicar sobre a alíquota já reduzida") }}
+    </div>
+    <h3>Créditos e base</h3>
+    <div class="cols3">
+      {{ campo("federais.credito_cbs_nacional", "Crédito de CBS da compra nacional", P.federais.credito_cbs_nacional, "bool", "Abate a CBS da venda") }}
+      {{ campo("federais.credito_cbs_importado_contabil", "Crédito no importado direto", P.federais.credito_cbs_importado_contabil, "bool", "Só contábil, não reduz o custo") }}
+      {{ campo("federais.cbs_na_base_icms", "CBS integra a base do ICMS/DIFAL", P.federais.cbs_na_base_icms, "bool", "Orientação da contabilidade em 07/12") }}
+    </div>
+  </article>
+
+  <article id="s2" class="card">
+    <h2><span>2</span> ICMS</h2>
+    <h3>Importado diretamente pela GoldMed (regime especial)</h3>
+    <div class="cols3">
+      {{ campo("icms.regime_especial_importado", "Regime especial ativo", P.icms.regime_especial_importado, "bool", "Sem ICMS na entrada; crédito presumido na saída") }}
+      {{ campo("icms.mg_destaca", "MG · destaca", P.icms.mg_destaca) }}
+      {{ campo("icms.mg_efetivo", "MG · paga (efetivo)", P.icms.mg_efetivo) }}
+      {{ campo("icms.inter_importado_destaca", "Fora de MG · destaca", P.icms.inter_importado_destaca) }}
+      {{ campo("icms.inter_importado_efetivo", "Fora de MG · paga (efetivo)", P.icms.inter_importado_efetivo) }}
+      <label class="campo"><span class="rot">Fora de MG · o preço considera</span>
+        <select data-path="icms.inter_importado_preco" data-tipo="txt">
+          <option value="destacado" {% if P.icms.inter_importado_preco=='destacado' %}selected{% endif %}>o ICMS destacado (4%)</option>
+          <option value="efetivo" {% if P.icms.inter_importado_preco=='efetivo' %}selected{% endif %}>o ICMS efetivo (1,5%)</option>
+        </select><small>Decisão de 08/12: usar o destacado</small></label>
+    </div>
+    <h3>Fornecedores nacionais (débito e crédito normais)</h3>
+    <p class="exp">Débito de 18% em MG e alíquota interestadual da tabela 7 fora de MG (4% quando o produto é de origem importada). O crédito da NF de compra sai do custo.</p>
+    <div class="cols4">
+      {{ campo("icms.credito_compra_mg", "Crédito · fornecedor MG", P.icms.credito_compra_mg) }}
+      {{ campo("icms.credito_compra_s_se", "Crédito · fornecedor S/SE", P.icms.credito_compra_s_se) }}
+      {{ campo("icms.credito_compra_outras", "Crédito · demais regiões", P.icms.credito_compra_outras) }}
+      {{ campo("icms.credito_compra_importado", "Crédito · produto importado", P.icms.credito_compra_importado) }}
+    </div>
+    <h3>DIFAL e substituição tributária</h3>
+    <div class="cols3">
+      {{ campo("icms.difal_so_consumidor_final", "DIFAL só para consumidor final", P.icms.difal_so_consumidor_final, "bool", "Revenda e PF com IE recolhem o próprio") }}
+      {{ campo("icms.st_revenda_fora_mg_cliente", "ST de revenda fora de MG", P.icms.st_revenda_fora_mg_cliente, "bool", "Emitida e paga pelo cliente") }}
+      {{ campo("icms.mva_padrao_mg", "MVA padrão (importado, revenda/PF em MG)", P.icms.mva_padrao_mg, ajuda="MVA por NCM pendente") }}
+    </div>
+  </article>
+
+  <article id="s3" class="card">
+    <h2><span>3</span> Composição do custo de compra</h2>
+    <div class="dois">
+      <div>
+        <h3>Importação direta</h3>
+        <p class="formula">Custo = FOB US$ × câmbio × fator</p>
+        <div class="cols2">
+          {{ campo("compra.cambio", "Câmbio da regra de custo", P.compra.cambio, "num", "Cobre o hedge do dólar") }}
+          {{ campo("compra.fator_importacao", "Fator de importação", P.compra.fator_importacao, "num", "Cobre a nacionalização") }}
+        </div>
+      </div>
+      <div>
+        <h3>Fornecedor nacional</h3>
+        <p class="formula">Custo = NF sem CBS + IPI + ST + frete de compra − crédito de ICMS</p>
+        <div class="cols2">
+          {{ campo("compra.ipi_no_custo", "IPI entra no custo", P.compra.ipi_no_custo, "bool", "") }}
+          {{ campo("compra.frete_compra_nacional", "Frete de compra", P.compra.frete_compra_nacional, ajuda="% sobre a NF") }}
+          {{ campo("compra.st_compra_sem_margem", "ST da compra sem margem", P.compra.st_compra_sem_margem, "bool", "Repassada só com os impostos da venda") }}
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article id="s4" class="card">
+    <h2><span>4</span> Despesas de venda e frete</h2>
+    <div class="cols4">
+      {{ campo("venda.comissao", "Comissão geral", P.venda.comissao) }}
+      {{ campo("venda.comissao_licitacao", "Comissão licitação", P.venda.comissao_licitacao) }}
+      {{ campo("venda.taxa_financeira_mes", "Custo financeiro ao mês", P.venda.taxa_financeira_mes) }}
+      {{ campo("venda.outras_despesas", "Outras despesas variáveis", P.venda.outras_despesas) }}
+      {{ campo("venda.comissao_sobre_cbs", "Comissão incide sobre a CBS", P.venda.comissao_sobre_cbs, "bool", "Hoje: não") }}
+    </div>
+    <div class="dois">
+      <div>
+        <h3>Frete por região (% do preço)</h3>
+        <table class="tab"><tr>{% for r,n in [("MG","MG"),("SE","SP/RJ/ES"),("S","Sul"),("CO","Centro-Oeste"),("NE","Nordeste"),("N","Norte")] %}<th>{{ n }}</th>{% endfor %}</tr>
+        <tr>{% for r in ["MG","SE","S","CO","NE","N"] %}<td>{{ pct("venda.frete_regiao."~r, P.venda.frete_regiao[r]) }}</td>{% endfor %}</tr></table>
+      </div>
+      <div>
+        <h3>Pedido mínimo (R$)</h3>
+        <table class="tab"><tr><th>MG</th><th>SP/RJ/ES/DF</th><th>Demais</th></tr>
+        <tr>{% for r in ["MG","SE","Outras"] %}<td><input class="mini" type="number" step="any" data-path="venda.pedido_minimo.{{ r }}" data-tipo="num" value="{{ P.venda.pedido_minimo[r] }}"></td>{% endfor %}</tr></table>
+      </div>
+    </div>
+  </article>
+
+  <article id="s5" class="card">
+    <h2><span>5</span> Tipos de cliente, margens e CAPAG</h2>
+    <table class="tab larga">
+      <tr><th>Tipo de cliente</th><th>MC importado</th><th>MC nacional</th><th>Prazo (dias)</th><th>Frete adicional</th><th>Revenda</th></tr>
+      {% for c in P.clientes %}{% set i = loop.index0 %}
+      <tr><td class="nome">{{ c.nome }}</td>
+        <td>{{ pct("clientes."~i~".mc_imp", c.mc_imp) }}</td><td>{{ pct("clientes."~i~".mc_nac", c.mc_nac) }}</td>
+        <td><input class="mini" type="number" data-path="clientes.{{ i }}.prazo" data-tipo="num" value="{{ c.prazo }}"></td>
+        <td>{{ pct("clientes."~i~".frete_ad", c.frete_ad) }}</td>
+        <td class="c"><input type="checkbox" data-path="clientes.{{ i }}.revenda" data-tipo="bool" {% if c.revenda %}checked{% endif %}></td></tr>
+      {% endfor %}
+    </table>
+    <h3>Licitação · CAPAG do órgão</h3>
+    <table class="tab"><tr><th>CAPAG</th>{% for k in P.capag %}<th>{{ k.c }}</th>{% endfor %}</tr>
+      <tr><td class="nome">Prêmio de risco</td>{% for k in P.capag %}<td>{{ pct("capag."~loop.index0~".premio", k.premio) }}</td>{% endfor %}</tr>
+      <tr><td class="nome">Prazo de recebimento (dias)</td>{% for k in P.capag %}<td><input class="mini" type="number" data-path="capag.{{ loop.index0 }}.prazo" data-tipo="num" value="{{ k.prazo }}"></td>{% endfor %}</tr>
+    </table>
+  </article>
+
+  <article id="s6" class="card">
+    <h2><span>6</span> Perfil fiscal do destinatário</h2>
+    <p class="exp">Define DIFAL, exoneração e os benefícios de CBS. A identificação automática do CNPJ (órgão público, CEBAS) entra na próxima etapa.</p>
+    <table class="tab larga">
+      <tr><th>Perfil</th><th>Contribuinte de ICMS</th><th>ICMS exonerado</th><th>Redutor compras gov.</th><th>Anexo XII zero</th></tr>
+      {% for p in P.perfis %}{% set i = loop.index0 %}
+      <tr><td class="nome">{{ p.nome }}</td>
+        {% for k in ["contribuinte","exonerado","redutor_gov","anexo_xii_zero"] %}<td class="c"><input type="checkbox" data-path="perfis.{{ i }}.{{ k }}" data-tipo="bool" {% if p[k] %}checked{% endif %}></td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+  </article>
+
+  <article id="s7" class="card">
+    <h2><span>7</span> ICMS por UF de destino</h2>
+    <table class="tab larga ufs">
+      <tr><th>UF</th><th>Região</th><th>Alíquota interna</th><th>FCP</th><th>Interestadual (nacional)</th><th>Base dupla DIFAL</th></tr>
+      {% for u in P.ufs %}{% set i = loop.index0 %}
+      <tr><td class="nome">{{ u.uf }}</td><td>{{ u.reg }}</td><td>{{ pct("ufs."~i~".aliq", u.aliq) }}</td><td>{{ pct("ufs."~i~".fcp", u.fcp) }}</td>
+      <td>{{ pct("ufs."~i~".inter_nac", u.inter_nac) }}</td><td class="c"><input type="checkbox" data-path="ufs.{{ i }}.base_dupla" data-tipo="bool" {% if u.base_dupla %}checked{% endif %}></td></tr>
+      {% endfor %}
+    </table>
+  </article>
+
+  <article class="card">
+    <h2>Histórico de versões</h2>
+    <table class="tab larga">
+      <tr><th>Nº</th><th>Data</th><th>Autor</th><th>Alteração</th></tr>
+      {% for h in historico %}<tr><td>{{ h.id }}</td><td>{{ h.criado_em.replace('T',' ') }}</td><td>{{ h.autor }}</td><td>{{ h.nota }}</td></tr>{% endfor %}
+    </table>
+  </article>
+</section>
+
+<aside class="sim">
+  <div class="card fixo">
+    <h2>Teste da composição</h2>
+    <p class="exp">Recalcula com os valores da tela, antes de salvar.</p>
+    <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
+    <div class="f2" id="fImp"><label>FOB (US$)<input id="fob" type="number" step="any" value="10"></label></div>
+    <div class="f2 oculto" id="fNac">
+      <label>NF sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
+      <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
+      <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>
+      <label>ST pago (R$)<input id="stc" type="number" step="any" value="0"></label>
+      <label class="chkl"><input id="origImp" type="checkbox"> origem importada (4%)</label>
+    </div>
+    <div class="f2">
+      <label>Enquadramento CBS<select id="enq">{% for k,n in enquadramentos.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>UF de destino<select id="uf">{% for u in P.ufs %}<option {% if u.uf=='MG' %}selected{% endif %}>{{ u.uf }}</option>{% endfor %}</select></label>
+      <label>Destinatário<select id="perfil">{% for p in P.perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
+      <label>Tipo de cliente<select id="cliente">{% for c in P.clientes %}<option value="{{ c.id }}" {% if c.id=='hospital' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>
+      <label>CAPAG<select id="capag">{% for k in P.capag %}<option>{{ k.c }}</option>{% endfor %}</select></label>
+      <label>Margem (%)<input id="margem" type="number" step="any" placeholder="padrão do tipo"></label>
+    </div>
+    <div id="res"></div>
+  </div>
+</aside>
+</main>
+<script>const PADROES = {{ padroes|tojson }}; const ATUAIS = {{ P|tojson }};</script>
+<script src="/static/app.js"></script>
+</body>
+</html>

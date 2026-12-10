@@ -1,0 +1,226 @@
+"""Motor de composição do preço — Lucro Real com CBS.
+
+Preço sem CBS (P) = (custo − ST da compra) / (1 − Σ percentuais) + repasse da ST
+Σ percentuais = ICMS efetivo (+DIFAL) × (1 + CBS, se a CBS integra a base) + IRPJ + CSLL
+                + comissão + frete + custo financeiro + prêmio CAPAG + outras despesas + margem
+CBS é calculada por fora sobre P; o cliente paga P + CBS + ST (quando houver).
+"""
+
+ENQUADRAMENTOS = {
+    "geral": "Alíquota geral",
+    "anexo_iv": "Anexo IV (redução de 60%)",
+    "anexo_xii": "Anexo IV e XII (60%; zero para órgão público e CEBAS)",
+}
+
+
+def _uf(P, sigla):
+    for u in P["ufs"]:
+        if u["uf"] == sigla:
+            return u
+    raise ValueError(f"UF desconhecida: {sigla}")
+
+
+def _por_id(lista, chave, valor):
+    for x in lista:
+        if x[chave] == valor:
+            return x
+    raise ValueError(f"{chave} desconhecido: {valor}")
+
+
+def difal_pct(aliq_dest, inter, base_dupla):
+    if base_dupla:
+        return max(0.0, (1 - inter) * aliq_dest / (1 - aliq_dest) - inter)
+    return max(0.0, aliq_dest - inter)
+
+
+def frete_pct(P, sigla):
+    u = _uf(P, sigla)
+    reg = "MG" if sigla == "MG" else u["reg"]
+    return P["venda"]["frete_regiao"].get(reg, 0.0)
+
+
+def aliquota_cbs(P, enquadramento, perfil):
+    """Alíquota de CBS da venda e a memória de como foi obtida."""
+    f = P["federais"]
+    base = f["cbs"]
+    passos = [("Alíquota de referência", base)]
+    if enquadramento == "anexo_xii" and perfil["anexo_xii_zero"]:
+        red = f["red_anexo_xii_publico"]
+        passos.append(("Anexo XII para órgão público/CEBAS", -base * red))
+        base = base * (1 - red)
+    elif enquadramento in ("anexo_iv", "anexo_xii"):
+        red = f["red_anexo_iv"]
+        passos.append(("Redução Anexo IV", -base * red))
+        base = base * (1 - red)
+    if perfil["redutor_gov"] and base > 0:
+        r = f["redutor_compras_gov"]
+        ref = base if f["redutor_cumulativo"] else f["cbs"]
+        desc = min(base, ref * r)
+        passos.append(("Redutor de compras governamentais", -desc))
+        base = base - desc
+    return base, passos
+
+
+def _brl(v):
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def custo_compra(P, item, enquadramento="geral"):
+    """Composição do preço de compra. Retorna dict com linhas e custo."""
+    c = P["compra"]
+    linhas = []
+    if item["canal"] == "importado":
+        fob = float(item.get("fob_usd") or 0)
+        custo = fob * c["cambio"] * c["fator_importacao"]
+        linhas += [
+            ("FOB (US$)", fob, "usd"),
+            ("Câmbio da regra de custo", c["cambio"], "num"),
+            ("Fator de importação (hedge + nacionalização)", c["fator_importacao"], "num"),
+            ("Custo de entrada", custo, "brl"),
+        ]
+        return {"custo": custo, "st": 0.0, "credito_cbs": 0.0, "linhas": linhas,
+                "nota": "CBS e ICMS da importação: crédito só contábil, não reduz o custo (regime especial, sem ICMS na entrada)."}
+    nf = float(item.get("nf_valor") or 0)
+    ipi = float(item.get("ipi") or 0) if c["ipi_no_custo"] else 0.0
+    st = float(item.get("st_compra") or 0)
+    aliq = item.get("aliq_icms_compra")
+    aliq = float(aliq) if aliq not in (None, "") else P["icms"]["credito_compra_mg"]
+    cred_icms = nf * aliq
+    frete = nf * c["frete_compra_nacional"]
+    custo = nf + ipi + st + frete - cred_icms
+    if item.get("cbs_compra_pct") not in (None, ""):
+        cbs_compra = float(item["cbs_compra_pct"])
+    else:
+        red = P["federais"]["red_anexo_iv"] if enquadramento in ("anexo_iv", "anexo_xii") else 0.0
+        cbs_compra = P["federais"]["cbs"] * (1 - red)
+    cred_cbs = nf * cbs_compra if P["federais"]["credito_cbs_nacional"] else 0.0
+    linhas += [
+        ("Valor dos produtos na NF (sem CBS)", nf, "brl"),
+        ("IPI", ipi, "brl"),
+        ("ICMS-ST pago na compra", st, "brl"),
+        ("Frete de compra", frete, "brl"),
+        (f"(−) Crédito de ICMS ({aliq*100:.1f}%)".replace(".", ","), -cred_icms, "brl"),
+        ("Custo de entrada", custo, "brl"),
+    ]
+    return {"custo": custo, "st": st, "credito_cbs": cred_cbs, "linhas": linhas,
+            "nota": "CBS destacada na compra (R$ " + _brl(cred_cbs) + ") vira crédito e abate a CBS da venda; não entra no custo."}
+
+
+def compor(P, item, venda):
+    f, ic, vd = P["federais"], P["icms"], P["venda"]
+    sigla = venda["uf"]
+    mg = sigla == "MG"
+    u = _uf(P, sigla)
+    perfil = _por_id(P["perfis"], "id", venda["perfil"])
+    cli = _por_id(P["clientes"], "id", venda["cliente"])
+    cap = _por_id(P["capag"], "c", venda.get("capag") or "A")
+    imp = item["canal"] == "importado"
+    lic = cli["id"] == "licitacao"
+    enq = item.get("enquadramento") or "geral"
+    avisos = []
+
+    if perfil["exonerado"] and not mg:
+        raise ValueError("ICMS exonerado só se aplica a vendas dentro de MG.")
+    if perfil["id"] == "pf_ie" and mg:
+        raise ValueError("PF com IE só se aplica fora de MG.")
+
+    compra = custo_compra(P, item, enq)
+    custo = compra["custo"]
+    if custo <= 0:
+        raise ValueError("Informe o custo de compra.")
+
+    # ---------- ICMS ----------
+    aliq_dest = u["aliq"] + u["fcp"]
+    contribuinte = perfil["contribuinte"] or cli["revenda"]
+    isento = bool(item.get("icms_isento"))
+    difal = 0.0
+    if isento or perfil["exonerado"]:
+        icms_dest, icms_ef, regra = 0.0, 0.0, "Isento" if isento else "Exonerado (MG)"
+    elif mg:
+        icms_dest = ic["mg_destaca"]
+        icms_ef = ic["mg_efetivo"] if (imp and ic["regime_especial_importado"]) else icms_dest
+        regra = "Interna MG"
+    else:
+        inter = ic["inter_importado_destaca"] if (imp or item.get("origem_importada")) else u["inter_nac"]
+        icms_dest = inter
+        if imp and ic["regime_especial_importado"]:
+            icms_ef = inter if ic["inter_importado_preco"] == "destacado" else ic["inter_importado_efetivo"]
+        else:
+            icms_ef = inter
+        if contribuinte and ic["difal_so_consumidor_final"]:
+            regra = "Interestadual (DIFAL e ST por conta do cliente)"
+        else:
+            difal = difal_pct(aliq_dest, inter, u["base_dupla"])
+            regra = "Interestadual + DIFAL"
+
+    # ---------- CBS ----------
+    cbs, passos_cbs = aliquota_cbs(P, enq, perfil)
+    fator_base_icms = (1 + cbs) if f["cbs_na_base_icms"] else 1.0
+
+    # ---------- percentuais sobre o preço sem CBS ----------
+    com = vd["comissao_licitacao"] if lic else vd["comissao"]
+    if vd["comissao_sobre_cbs"]:
+        com = com * (1 + cbs)
+    prazo = cap["prazo"] if lic else cli["prazo"]
+    mc = venda.get("margem")
+    if mc in (None, ""):
+        mc = cli["mc_imp"] if imp else cli["mc_nac"]
+    mc = float(mc)
+    partes = [
+        ("icms", "ICMS efetivo" + (" + DIFAL" if difal else "") + (" (base com CBS)" if f["cbs_na_base_icms"] and (icms_ef or difal) else ""), (icms_ef + difal) * fator_base_icms),
+        ("irpj", "IRPJ", f["irpj"]),
+        ("csll", "CSLL", f["csll"]),
+        ("com", "Comissão" + (" licitação" if lic else ""), com),
+        ("frete", "Frete " + ("MG" if mg else u["reg"]) + (" + adicional do tipo de cliente" if cli["frete_ad"] else ""), frete_pct(P, sigla) + cli["frete_ad"]),
+        ("fin", f"Custo financeiro ({prazo} dias)", prazo / 30 * vd["taxa_financeira_mes"]),
+        ("risco", f"Prêmio de risco CAPAG {cap['c']}", cap["premio"] if lic else 0.0),
+        ("outras", "Outras despesas variáveis", vd["outras_despesas"]),
+        ("mc", "Margem de contribuição", mc),
+    ]
+    soma = sum(p[2] for p in partes)
+    if soma >= 1:
+        raise ValueError("A soma dos percentuais chega a 100% ou mais; reduza a margem ou as despesas.")
+    imp_venda = partes[0][2] + partes[1][2] + partes[2][2]
+    st_c = compra["st"] if P["compra"]["st_compra_sem_margem"] else 0.0
+    st_rep = st_c / (1 - imp_venda) if st_c else 0.0
+    preco = (custo - st_c) / (1 - soma) + st_rep
+
+    # ---------- por fora ----------
+    cbs_rs = preco * cbs
+    ibs_rs = preco * f["ibs_teste"] if f["ibs_no_preco"] else 0.0
+    st_venda = 0.0
+    if mg and imp and not isento and (perfil["id"] in ("pj_rev", "pf") or cli["revenda"]):
+        mva = float(item.get("mva") if item.get("mva") not in (None, "") else ic["mva_padrao_mg"])
+        st_venda = preco * ic["mg_destaca"] * mva
+    elif not mg and cli["revenda"] and ic["st_revenda_fora_mg_cliente"]:
+        avisos.append("ST de revenda fora de MG é emitida e paga pelo cliente.")
+    cred_cbs = min(compra["credito_cbs"], cbs_rs) if not imp else 0.0
+    cbs_recolher = cbs_rs - cred_cbs
+    base_icms = preco * fator_base_icms
+    if perfil["redutor_gov"]:
+        avisos.append("Órgão público: confirmar retenção da CBS na fonte e redutor de compras governamentais com o contador.")
+
+    return {
+        "compra": compra,
+        "regra_icms": regra,
+        "icms_destacado_pct": icms_dest,
+        "icms_destacado_rs": base_icms * icms_dest,
+        "icms_efetivo_pct": icms_ef,
+        "difal_pct": difal,
+        "partes": [{"k": k, "nome": n, "pct": v, "rs": preco * v} for (k, n, v) in partes],
+        "soma_pct": soma,
+        "st_compra_repasse": st_rep,
+        "preco_sem_cbs": preco,
+        "cbs_pct": cbs,
+        "cbs_passos": passos_cbs,
+        "cbs_rs": cbs_rs,
+        "ibs_rs": ibs_rs,
+        "credito_cbs_compra": cred_cbs,
+        "cbs_a_recolher": cbs_recolher,
+        "st_venda": st_venda,
+        "total_nota": preco + cbs_rs + ibs_rs + st_venda,
+        "markup": preco / custo,
+        "margem_rs": preco * mc,
+        "exonerado": {"com_icms": preco / (1 - ic["mg_destaca"]), "desonerado": preco / (1 - ic["mg_destaca"]) * ic["mg_destaca"]} if perfil["exonerado"] else None,
+        "avisos": avisos,
+    }
