@@ -39,9 +39,9 @@
   async function compor() {
     const P = coletar();
     const item = { canal, enquadramento: $("#enq").value };
-    if (canal === "importado") item.fob_usd = num("#fob");
+    if (canal === "importado") { item.fob_usd = num("#fob"); item.st_sujeito = $("#stSuj").checked; }
     else {
-      item.nf_valor = num("#nf"); item.ipi = num("#ipi") || 0; item.st_compra = num("#stc") || 0;
+      item.nf_valor = num("#nf"); item.ipi = num("#ipi") || 0; item.st_guia = num("#stc") || 0;
       const a = num("#aliqc"); item.aliq_icms_compra = a == null ? null : a / 100;
       item.origem_importada = $("#origImp").checked;
     }
@@ -58,16 +58,15 @@
     h += `<h3>2. Preço de venda <span class="regra" title="Regra de ICMS aplicada a esta venda">${d.regra_icms}</span></h3><table class="res">`;
     d.partes.forEach((p) => { h += `<tr><td>${p.nome}</td><td>${fmtP(p.pct)}</td><td>${fmtR(p.rs)}</td></tr>`; });
     h += `<tr class="tot"><td>Soma sobre o preço</td><td>${fmtP(d.soma_pct)}</td><td></td></tr>`;
-    const custoSemSt = d.compra.custo - (d.st_compra_repasse ? d.compra.st : 0);
-    h += `<tr><td colspan="3" class="formula-linha">Preço sem CBS = custo ${fmtR(custoSemSt)} ÷ (1 − ${fmtP(d.soma_pct)})${d.st_compra_repasse ? " + repasse da ST" : ""} = <b>${fmtR(d.preco_sem_cbs)}</b><br><small>Cada percentual acima é uma fatia do preço sem CBS. O que sobra (${fmtP(1 - d.soma_pct)}) paga o custo.</small></td></tr>`;
-    if (d.st_compra_repasse) h += `<tr><td>Repasse da ST da compra</td><td></td><td>${fmtR(d.st_compra_repasse)}</td></tr>`;
+    h += `<tr><td colspan="3" class="formula-linha">Preço sem CBS = custo ${fmtR(d.compra.custo)} ÷ (1 − ${fmtP(d.soma_pct)})${d.st_compra_repasse ? " + ST paga por guia " + fmtR(d.st_compra_repasse) + " (sem margem)" : ""} = <b>${fmtR(d.preco_sem_cbs)}</b><br><small>Cada percentual acima é uma fatia do preço sem CBS. O que sobra (${fmtP(1 - d.soma_pct)}) paga o custo.</small></td></tr>`;
+    if (d.st_compra_repasse) h += `<tr><td>ST paga por guia (só vendas em MG)</td><td></td><td>${fmtR(d.st_compra_repasse)}</td></tr>`;
     h += `<tr class="dest"><td>Preço sem CBS</td><td></td><td>${fmtR(d.preco_sem_cbs)}</td></tr>`;
     h += `<tr><td>CBS por fora</td><td>${fmtP(d.cbs_pct)}</td><td>${fmtR(d.cbs_rs)}</td></tr>`;
     if (d.ibs_rs) h += `<tr><td>IBS de teste</td><td></td><td>${fmtR(d.ibs_rs)}</td></tr>`;
     if (d.st_venda) h += `<tr><td>ICMS-ST por fora</td><td></td><td>${fmtR(d.st_venda)}</td></tr>`;
     h += `<tr class="dest"><td>Total da nota (o cliente paga)</td><td></td><td>${fmtR(d.total_nota)}</td></tr></table>`;
     h += `<div class="kpis"><div><small>Markup sobre o custo</small><b>${fmtN(d.markup)}×</b></div><div><small>Margem</small><b>${fmtR(d.margem_rs)}</b></div><div><small>ICMS destacado</small><b>${fmtP(d.icms_destacado_pct)} · ${fmtR(d.icms_destacado_rs)}</b></div>`;
-    if (d.difal_pct) h += `<div><small>DIFAL</small><b>${fmtP(d.difal_pct)}</b></div>`;
+    if (d.difal_pct) h += `<div><small>DIFAL na nota da GoldMed</small><b>${fmtP(d.difal_pct)}</b></div>`;
     h += `<div><small>CBS a recolher</small><b>${fmtR(d.cbs_a_recolher)}</b>${d.credito_cbs_compra ? `<small>após crédito de ${fmtR(d.credito_cbs_compra)}</small>` : ""}</div></div>`;
     h += `<details><summary>Como a CBS foi calculada</summary><table class="res">${d.cbs_passos.map(([n, v]) => linha(n, fmtP(v))).join("")}${linha("Alíquota aplicada", fmtP(d.cbs_pct), "tot")}</table></details>`;
     if (d.exonerado) h += `<p class="nota">ICMS exonerado: preço com ICMS ${fmtR(d.exonerado.com_icms)}, ICMS desonerado ${fmtR(d.exonerado.desonerado)}.</p>`;

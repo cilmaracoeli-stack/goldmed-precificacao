@@ -81,12 +81,12 @@ def custo_compra(P, item, enquadramento="geral"):
                 "nota": "CBS e ICMS da importação: crédito só contábil, não reduz o custo (regime especial, sem ICMS na entrada)."}
     nf = float(item.get("nf_valor") or 0)
     ipi = float(item.get("ipi") or 0) if c["ipi_no_custo"] else 0.0
-    st = float(item.get("st_compra") or 0)
+    st = float(item.get("st_guia") if item.get("st_guia") not in (None, "") else (item.get("st_compra") or 0))
     aliq = item.get("aliq_icms_compra")
     aliq = float(aliq) if aliq not in (None, "") else P["icms"]["credito_compra_mg"]
     cred_icms = nf * aliq
     frete = nf * c["frete_compra_nacional"]
-    custo = nf + ipi + st + frete - cred_icms
+    custo = nf + ipi + frete - cred_icms
     if item.get("cbs_compra_pct") not in (None, ""):
         cbs_compra = float(item["cbs_compra_pct"])
     else:
@@ -96,13 +96,14 @@ def custo_compra(P, item, enquadramento="geral"):
     linhas += [
         ("Valor dos produtos na NF (sem CBS)", nf, "brl"),
         ("IPI", ipi, "brl"),
-        ("ICMS-ST pago na compra", st, "brl"),
         ("Frete de compra", frete, "brl"),
         (f"(−) Crédito de ICMS ({aliq*100:.1f}%)".replace(".", ","), -cred_icms, "brl"),
         ("Custo de entrada", custo, "brl"),
     ]
-    return {"custo": custo, "st": st, "credito_cbs": cred_cbs, "linhas": linhas,
-            "nota": "CBS destacada na compra (R$ " + _brl(cred_cbs) + ") vira crédito e abate a CBS da venda; não entra no custo."}
+    nota = "CBS destacada na compra (R$ " + _brl(cred_cbs) + ") vira crédito e abate a CBS da venda; não entra no custo."
+    if st:
+        nota += " ICMS-ST pago por guia avulsa (R$ " + _brl(st) + "): fica fora do custo e entra no preço só nas vendas dentro de MG."
+    return {"custo": custo, "st": st, "credito_cbs": cred_cbs, "linhas": linhas, "nota": nota}
 
 
 def compor(P, item, venda):
@@ -130,7 +131,9 @@ def compor(P, item, venda):
 
     # ---------- ICMS ----------
     aliq_dest = u["aliq"] + u["fcp"]
-    contribuinte = perfil["contribuinte"] or cli["revenda"]
+    # DIFAL (regra de 10/12): cobrado e incluído na nota da GoldMed para todo consumidor final fora de MG;
+    # na venda para revenda não há DIFAL
+    revenda = perfil["id"] == "pj_rev" or cli["revenda"]
     isento = bool(item.get("icms_isento"))
     difal = 0.0
     if isento or perfil["exonerado"]:
@@ -146,8 +149,8 @@ def compor(P, item, venda):
             icms_ef = inter if ic["inter_importado_preco"] == "destacado" else ic["inter_importado_efetivo"]
         else:
             icms_ef = inter
-        if contribuinte and ic["difal_so_consumidor_final"]:
-            regra = "Interestadual (DIFAL e ST por conta do cliente)"
+        if revenda or not ic["difal_consumidor_final"]:
+            regra = "Interestadual para revenda (sem DIFAL)"
         else:
             difal = difal_pct(aliq_dest, inter, u["base_dupla"])
             regra = "Interestadual + DIFAL"
@@ -180,18 +183,26 @@ def compor(P, item, venda):
     if soma >= 1:
         raise ValueError("A soma dos percentuais chega a 100% ou mais; reduza a margem ou as despesas.")
     imp_venda = partes[0][2] + partes[1][2] + partes[2][2]
-    st_c = compra["st"] if P["compra"]["st_compra_sem_margem"] else 0.0
-    st_rep = st_c / (1 - imp_venda) if st_c else 0.0
-    preco = (custo - st_c) / (1 - soma) + st_rep
+    # ST da compra nacional paga por guia: só nas vendas dentro de MG, somada fora do divisor da margem
+    # (a base da ST já considera a MVA); fora de MG a GoldMed pede a restituição
+    st_rep = compra["st"] if (compra["st"] and mg and P["compra"]["st_nacional_so_mg"]) else 0.0
+    if compra["st"] and not st_rep:
+        avisos.append("ST paga por guia na compra não entra no preço fora de MG: a GoldMed pede a restituição.")
+    preco = custo / (1 - soma) + st_rep
 
     # ---------- por fora ----------
     cbs_rs = preco * cbs
     ibs_rs = preco * f["ibs_teste"] if f["ibs_no_preco"] else 0.0
     st_venda = 0.0
-    if mg and imp and not isento and (perfil["id"] in ("pj_rev", "pf") or cli["revenda"]):
+    # ST do importado direto: só itens sujeitos, destacada na nota para revenda e PF consumidor final (MG);
+    # PJ consumidor final não paga
+    pf = perfil["id"] == "pf" or cli["id"] == "pf"
+    if mg and imp and not isento and item.get("st_sujeito") and (revenda or pf):
         mva = float(item.get("mva") if item.get("mva") not in (None, "") else ic["mva_padrao_mg"])
         st_venda = preco * ic["mg_destaca"] * mva
-    elif not mg and cli["revenda"] and ic["st_revenda_fora_mg_cliente"]:
+    elif mg and imp and item.get("st_sujeito") and not (revenda or pf):
+        avisos.append("Item sujeito à ST, mas a venda é para PJ consumidor final: ST não é cobrada.")
+    elif not mg and revenda and ic["st_revenda_fora_mg_cliente"]:
         avisos.append("ST de revenda fora de MG é emitida e paga pelo cliente.")
     cred_cbs = min(compra["credito_cbs"], cbs_rs) if not imp else 0.0
     cbs_recolher = cbs_rs - cred_cbs
@@ -206,7 +217,7 @@ def compor(P, item, venda):
         "icms_destacado_rs": base_icms * icms_dest,
         "icms_efetivo_pct": icms_ef,
         "difal_pct": difal,
-        "partes": [{"k": k, "nome": n, "pct": v, "rs": preco * v} for (k, n, v) in partes],
+        "partes": [{"k": k, "nome": n, "pct": v, "rs": (preco - st_rep) * v} for (k, n, v) in partes],
         "soma_pct": soma,
         "st_compra_repasse": st_rep,
         "preco_sem_cbs": preco,
@@ -219,7 +230,7 @@ def compor(P, item, venda):
         "st_venda": st_venda,
         "total_nota": preco + cbs_rs + ibs_rs + st_venda,
         "markup": preco / custo,
-        "margem_rs": preco * mc,
+        "margem_rs": (preco - st_rep) * mc,
         "exonerado": {"com_icms": preco / (1 - ic["mg_destaca"]), "desonerado": preco / (1 - ic["mg_destaca"]) * ic["mg_destaca"]} if perfil["exonerado"] else None,
         "avisos": avisos,
     }

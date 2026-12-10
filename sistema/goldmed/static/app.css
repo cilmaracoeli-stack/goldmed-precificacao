@@ -143,7 +143,8 @@ th .info{border-color:#fff;background:transparent;color:#fff}
   .conteudo{padding:16px}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cards .largo2,.cards section:not(.kpi):not(.largo2){grid-column:span 2}
-  .grid{display:block;overflow-x:auto}
+
 }
 .campo select{width:100%;min-width:200px}
 .tag-gm.cinza-tag{background:var(--marinho2)}
+.grid td:nth-child(2){white-space:normal;min-width:180px}.grid th,.grid td{padding-left:7px;padding-right:7px}

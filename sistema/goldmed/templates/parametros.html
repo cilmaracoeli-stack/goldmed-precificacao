@@ -103,9 +103,9 @@
     </div>
     <h3>DIFAL e substituição tributária</h3>
     <div class="cols3">
-      {{ m.campo("icms.difal_so_consumidor_final", "DIFAL só para consumidor final", P.icms.difal_so_consumidor_final, "bool", "Revenda e PF com IE recolhem o próprio") }}
+      {{ m.campo("icms.difal_consumidor_final", "DIFAL na nota da GoldMed", P.icms.difal_consumidor_final, "bool", "Todo consumidor final fora de MG; revenda não tem DIFAL") }}
       {{ m.campo("icms.st_revenda_fora_mg_cliente", "ST de revenda fora de MG", P.icms.st_revenda_fora_mg_cliente, "bool", "Emitida e paga pelo cliente") }}
-      {{ m.campo("icms.mva_padrao_mg", "MVA padrão (importado, revenda/PF em MG)", P.icms.mva_padrao_mg, ajuda="MVA por NCM pendente") }}
+      {{ m.campo("icms.mva_padrao_mg", "MVA padrão · ST do importado direto", P.icms.mva_padrao_mg, ajuda="Itens sujeitos, venda em MG para revenda ou PF; PJ consumidor final não paga") }}
     </div>
   </article>
 
@@ -123,11 +123,11 @@
       </div>
       <div>
         <h3>Fornecedor nacional</h3>
-        <p class="formula">Custo = NF sem CBS + IPI + ST + frete de compra − crédito de ICMS</p>
+        <p class="formula">Custo = NF sem CBS + IPI + frete de compra − crédito de ICMS<br>+ ST paga por guia: somada ao preço só nas vendas em MG</p>
         <div class="cols2">
           {{ m.campo("compra.ipi_no_custo", "IPI entra no custo", P.compra.ipi_no_custo, "bool", "") }}
           {{ m.campo("compra.frete_compra_nacional", "Frete de compra", P.compra.frete_compra_nacional, ajuda="% sobre a NF") }}
-          {{ m.campo("compra.st_compra_sem_margem", "ST da compra sem margem", P.compra.st_compra_sem_margem, "bool", "Repassada só com os impostos da venda") }}
+          {{ m.campo("compra.st_nacional_so_mg", "ST paga por guia (nacional)", P.compra.st_nacional_so_mg, "bool", "Soma ao preço só em vendas em MG, sem margem; fora de MG pede restituição") }}
         </div>
       </div>
     </div>
@@ -216,12 +216,12 @@
     <h2>Teste da composição</h2>
     <p class="exp">Simule um produto para ver como os parâmetros formam o preço. Preencha o custo e escolha o cliente: o resultado muda na hora, mesmo antes de salvar. Este teste não grava nada.</p>
     <div class="seg" id="canal"><button data-v="importado" class="on">Importado direto</button><button data-v="nacional">Fornecedor nacional</button></div>
-    <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label></div>
+    <div class="f2" id="fImp"><label>Preço FOB do fornecedor (US$)<input id="fob" type="number" step="any" value="10"></label><label class="chkl"><input id="stSuj" type="checkbox"> item sujeito à ST em MG</label></div>
     <div class="f2 par oculto" id="fNac">
       <label>Valor do produto na NF, sem CBS (R$)<input id="nf" type="number" step="any" value="100"></label>
       <label>ICMS da compra (%)<input id="aliqc" type="number" step="any" value="18"></label>
       <label>IPI (R$)<input id="ipi" type="number" step="any" value="0"></label>
-      <label>ST pago (R$)<input id="stc" type="number" step="any" value="0"></label>
+      <label>ST paga por guia avulsa (R$)<input id="stc" type="number" step="any" value="0"></label>
       <label class="chkl"><input id="origImp" type="checkbox"> origem importada (4%)</label>
     </div>
     <div class="f2">

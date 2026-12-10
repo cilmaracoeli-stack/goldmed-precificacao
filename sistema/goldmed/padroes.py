@@ -69,7 +69,7 @@ PADROES = {
         "inter_importado_destaca": 0.04,
         "inter_importado_efetivo": 0.015,
         "inter_importado_preco": "destacado",  # 'destacado' (4%) ou 'efetivo' (1,5%)
-        "difal_so_consumidor_final": True,
+        "difal_consumidor_final": True,   # DIFAL incluído na nota para todo consumidor final fora de MG
         "st_revenda_fora_mg_cliente": True,
         "mva_padrao_mg": 0.6583,
         "credito_compra_mg": 0.18,
@@ -81,7 +81,7 @@ PADROES = {
         "cambio": 6.00,
         "fator_importacao": 1.56,
         "ipi_no_custo": True,
-        "st_compra_sem_margem": True,
+        "st_nacional_so_mg": True,       # ST paga por guia entra no preço só em vendas dentro de MG
         "frete_compra_nacional": 0.0,
     },
     "venda": {
@@ -108,12 +108,12 @@ PADROES = {
         {"c": "n.d.", "premio": 0.06, "prazo": 90},
     ],
     "perfis": [
-        {"id": "pj_cf", "nome": "PJ consumidor final com ICMS (DIFAL fora de MG)", "contribuinte": False, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
-        {"id": "pj_exon", "nome": "PJ consumidor final, ICMS exonerado (só MG)", "contribuinte": False, "exonerado": True, "redutor_gov": False, "anexo_xii_zero": False},
+        {"id": "pj_cf", "nome": "PJ consumidor final", "contribuinte": False, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
+        {"id": "pj_exon", "nome": "PJ consumidor final, ICMS exonerado (MG)", "contribuinte": False, "exonerado": True, "redutor_gov": False, "anexo_xii_zero": False},
         {"id": "orgao", "nome": "Órgão público (adm. direta, autarquia, fundação)", "contribuinte": False, "exonerado": False, "redutor_gov": True, "anexo_xii_zero": True},
         {"id": "cebas", "nome": "Entidade CEBAS", "contribuinte": False, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": True},
         {"id": "pj_rev", "nome": "PJ revenda (contribuinte)", "contribuinte": True, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
-        {"id": "pf_ie", "nome": "PF consumidor final com IE (fora de MG)", "contribuinte": True, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
+        {"id": "pf_ie", "nome": "PF com inscrição estadual (fora de MG)", "contribuinte": True, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
         {"id": "pf", "nome": "Pessoa física", "contribuinte": False, "exonerado": False, "redutor_gov": False, "anexo_xii_zero": False},
     ],
     "ufs": [
@@ -148,4 +148,8 @@ def completar(dados):
         if a.get("id") in textos:
             for k in ("nome", "lei", "explica"):
                 a[k] = textos[a["id"]][k]
+    nomes = {x["id"]: x["nome"] for x in base["perfis"]}
+    for x in dados.get("perfis", []):
+        if x.get("id") in nomes:
+            x["nome"] = nomes[x["id"]]
     return dados

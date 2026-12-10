@@ -79,3 +79,32 @@ def test_versao_antiga_sem_anexos_e_completada():
     antigo = P(); del antigo["anexos"]; antigo["federais"]["cbs"] = 0.104
     novo = completar(antigo)
     assert novo["federais"]["cbs"] == 0.104 and len(novo["anexos"]) == 9
+
+
+def test_difal_para_pf_com_ie_e_sem_difal_para_revenda():
+    d = motor.compor(P(), {"canal": "importado", "fob_usd": 10}, {"uf": "SP", "perfil": "pf_ie", "cliente": "clinica"})
+    assert d["difal_pct"] == pytest.approx(0.18 - 0.04)
+    r = motor.compor(P(), {"canal": "importado", "fob_usd": 10}, {"uf": "SP", "perfil": "pj_rev", "cliente": "rev_var"})
+    assert r["difal_pct"] == 0
+
+
+def test_st_importado_so_item_sujeito_revenda_e_pf_em_mg():
+    it = {"canal": "importado", "fob_usd": 10, "st_sujeito": True}
+    rev = motor.compor(P(), it, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_var"})
+    assert rev["st_venda"] == pytest.approx(rev["preco_sem_cbs"] * 0.18 * 0.6583)
+    pf = motor.compor(P(), it, {"uf": "MG", "perfil": "pf", "cliente": "pf"})
+    assert pf["st_venda"] > 0
+    pj = motor.compor(P(), it, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
+    assert pj["st_venda"] == 0
+    nao = motor.compor(P(), {"canal": "importado", "fob_usd": 10}, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_var"})
+    assert nao["st_venda"] == 0
+
+
+def test_st_guia_nacional_soma_fora_do_divisor_so_em_mg():
+    it = {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.18, "st_guia": 10}
+    sem = motor.compor(P(), {**it, "st_guia": 0}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
+    mg = motor.compor(P(), it, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
+    assert mg["preco_sem_cbs"] == pytest.approx(sem["preco_sem_cbs"] + 10)
+    sp = motor.compor(P(), it, {"uf": "SP", "perfil": "pj_cf", "cliente": "hospital"})
+    sp0 = motor.compor(P(), {**it, "st_guia": 0}, {"uf": "SP", "perfil": "pj_cf", "cliente": "hospital"})
+    assert sp["preco_sem_cbs"] == pytest.approx(sp0["preco_sem_cbs"])
