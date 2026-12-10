@@ -31,8 +31,6 @@ PADROES = {
         "cbs_referencia_senado": 0.104,
         "ibs_teste": 0.001,
         "ibs_no_preco": False,      # Q9: IBS de teste não destacado nem debitado
-        "red_anexo_iv": 0.60,       # LC 214, dispositivos médicos (Anexo IV)
-        "red_anexo_xii_publico": 1.00,  # LC 214, Anexo XII: alíquota zero p/ adm. pública e CEBAS
         "redutor_compras_gov": 0.397,   # LC 214, compras governamentais em 2027 (fontes divergem)
         "redutor_cumulativo": True, # redutor aplicado sobre a alíquota já reduzida pelo anexo
         "cbs_na_base_icms": True,   # contabilidade (07/12): ICMS e DIFAL sobre produto + frete + CBS
@@ -41,6 +39,29 @@ PADROES = {
         "credito_cbs_nacional": True,   # crédito da compra nacional abate o débito
         "credito_cbs_importado_contabil": True,  # importado direto: crédito só contábil (não reduz custo)
     },
+    # Enquadramentos da CBS para produtos de saúde (LC 214/2025, texto compilado com a LC 227/2026)
+    # reducao: redução da alíquota em qualquer venda; zero_publico: alíquota zero quando o comprador
+    # é órgão público (adm. direta, autarquia, fundação) ou entidade de saúde imune com CEBAS que atende o SUS
+    "anexos": [
+        {"id": "geral", "nome": "Alíquota geral (fora dos anexos)", "lei": "LC 214, art. 14", "reducao": 0.0, "zero_publico": False,
+         "explica": "Produto que não está em nenhum anexo de redução. Paga a alíquota cheia da CBS. Órgão público ainda tem o redutor de compras governamentais."},
+        {"id": "anexo_iv", "nome": "Anexo IV · Dispositivos médicos", "lei": "art. 131 (60%) e art. 144, II (zero)", "reducao": 0.60, "zero_publico": True,
+         "explica": "A maioria dos produtos da GoldMed (curativos, coberturas, fixações). Redução de 60% em qualquer venda. Alíquota zero quando quem compra é órgão público ou entidade CEBAS que atende o SUS. O item precisa cumprir as regras da Anvisa."},
+        {"id": "anexo_xii", "nome": "Anexo XII · Dispositivos médicos com alíquota zero", "lei": "art. 144, I", "reducao": 1.0, "zero_publico": True,
+         "explica": "Dispositivos médicos listados no Anexo XII têm alíquota zero em qualquer venda, para qualquer cliente."},
+        {"id": "anexo_v", "nome": "Anexo V · Acessibilidade para pessoas com deficiência", "lei": "art. 132 (60%) e art. 145, II (zero)", "reducao": 0.60, "zero_publico": True,
+         "explica": "Dispositivos de acessibilidade próprios para pessoas com deficiência. Redução de 60%; zero quando quem compra é órgão público ou entidade CEBAS."},
+        {"id": "anexo_xiii", "nome": "Anexo XIII · Acessibilidade com alíquota zero", "lei": "art. 145, I", "reducao": 1.0, "zero_publico": True,
+         "explica": "Dispositivos de acessibilidade do Anexo XIII (ex.: cadeiras de rodas, aparelhos auditivos) têm alíquota zero em qualquer venda."},
+        {"id": "medicamento", "nome": "Medicamentos registrados na Anvisa", "lei": "art. 133 (60%) e art. 146, § 1º (zero)", "reducao": 0.60, "zero_publico": True,
+         "explica": "Medicamentos com registro na Anvisa têm redução de 60%. São zero quando comprados por órgão público ou entidade CEBAS, e também soros e vacinas."},
+        {"id": "medicamento_zero", "nome": "Medicamentos das linhas de cuidado (lista oficial)", "lei": "art. 146, caput (redação da LC 227/2026)", "reducao": 1.0, "zero_publico": True,
+         "explica": "Medicamentos para doenças raras, negligenciadas, oncologia, diabetes, HIV/IST, cardiovasculares e Farmácia Popular. Alíquota zero. A lista é publicada a cada 120 dias e substituiu o antigo Anexo XIV."},
+        {"id": "anexo_vi", "nome": "Anexo VI · Nutrição enteral e parenteral", "lei": "art. 134 (60%) e art. 146, § 2º (zero)", "reducao": 0.60, "zero_publico": True,
+         "explica": "Composições para nutrição enteral ou parenteral e fórmulas para erros inatos do metabolismo. Redução de 60%; zero quando quem compra é órgão público ou entidade CEBAS."},
+        {"id": "anexo_viii", "nome": "Anexo VIII · Higiene pessoal e limpeza", "lei": "art. 136", "reducao": 0.60, "zero_publico": False,
+         "explica": "Produtos de higiene pessoal e limpeza consumidos principalmente por famílias de baixa renda (ex.: fraldas, absorventes, papel higiênico). Redução de 60%. Curativos não entram aqui."},
+    ],
     "icms": {
         "regime_especial_importado": True,
         "mg_destaca": 0.18,
@@ -102,10 +123,23 @@ PADROES = {
 
 # Itens pendentes de confirmação do contador (aparecem destacados na tela)
 VALIDAR = {
-    "federais.cbs", "federais.redutor_compras_gov", "federais.red_anexo_xii_publico",
+    "federais.cbs", "federais.redutor_compras_gov", "anexos",
     "federais.cbs_na_base_icms", "federais.irpj", "federais.csll", "icms.mva_padrao_mg",
 }
 
 
 def padroes():
     return copy.deepcopy(PADROES)
+
+
+def completar(dados):
+    """Acrescenta a uma versão salva antes as chaves novas dos padrões (sem mudar o que já foi salvo)."""
+    base = padroes()
+    def junta(d, b):
+        for k, v in b.items():
+            if k not in d:
+                d[k] = copy.deepcopy(v)
+            elif isinstance(v, dict) and isinstance(d[k], dict):
+                junta(d[k], v)
+    junta(dados, base)
+    return dados

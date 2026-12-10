@@ -51,10 +51,20 @@
       {{ m.campo("federais.irpj", "IRPJ sobre a receita", P.federais.irpj, ajuda="Mantido no preço por decisão da Cilmara") }}
       {{ m.campo("federais.csll", "CSLL sobre a receita", P.federais.csll) }}
     </div>
-    <h3>Reduções da LC 214/2025</h3>
+    <h3>Reduções da LC 214/2025 · produtos para saúde</h3>
+    <p class="exp">Cada produto é enquadrado em uma linha desta tabela pelo NCM (o cadastro de produtos vem na próxima etapa). A maioria dos produtos da GoldMed está no <b>Anexo IV</b>.</p>
+    <table class="tab larga anexos{% if 'anexos' in validar %} validar-tab{% endif %}">
+      <tr><th>Enquadramento</th><th>Base legal</th><th>Redução em qualquer venda {{ m.info(colunas.anexo_reducao) }}</th><th>Zero p/ órgão público e CEBAS {{ m.info(colunas.anexo_zero) }}</th></tr>
+      {% for a in P.anexos %}{% set i = loop.index0 %}
+      <tr class="{% if a.id == 'anexo_iv' %}destaque{% endif %}">
+        <td class="nome">{{ a.nome }} {{ m.info(a.explica) }}{% if a.id == 'anexo_iv' %} <em class="tag-gm">maioria GoldMed</em>{% endif %}</td>
+        <td class="lei">{{ a.lei }}</td>
+        <td>{% if a.id == 'geral' %}<span class="cinza">—</span>{% else %}{{ m.pct("anexos."~i~".reducao", a.reducao) }} %{% endif %}</td>
+        <td class="c">{% if a.id == 'geral' %}<span class="cinza">—</span>{% else %}<input type="checkbox" data-path="anexos.{{ i }}.zero_publico" data-tipo="bool" {% if a.zero_publico %}checked{% endif %}>{% endif %}</td>
+      </tr>{% endfor %}
+    </table>
+    <p class="exp"><em class="tag">validar com contador</em> Fonte: LC 214/2025, arts. 131 a 136 e 144 a 146, no texto compilado com a LC 227/2026. A alíquota zero para CEBAS vale para entidade de saúde imune que comprova atendimento ao SUS (LC 187/2021, arts. 9º a 11).</p>
     <div class="cols3">
-      {{ m.campo("federais.red_anexo_iv", "Redução Anexo IV (dispositivos médicos)", P.federais.red_anexo_iv) }}
-      {{ m.campo("federais.red_anexo_xii_publico", "Anexo XII para órgão público e CEBAS", P.federais.red_anexo_xii_publico, ajuda="100% = alíquota zero") }}
       {{ m.campo("federais.redutor_compras_gov", "Redutor de compras governamentais 2027", P.federais.redutor_compras_gov, ajuda="Adm. direta, autarquias e fundações; vale mesmo fora dos anexos") }}
       {{ m.campo("federais.redutor_cumulativo", "Redutor cumulativo com o anexo", P.federais.redutor_cumulativo, "bool", "Aplicar sobre a alíquota já reduzida") }}
     </div>
@@ -171,7 +181,7 @@
     {{ m.intro("s6") }}
     <p class="exp">Na próxima etapa, o cadastro do cliente vai identificar pelo CNPJ se ele é órgão público ou entidade CEBAS.</p>
     <table class="tab larga">
-      <tr><th>Perfil</th><th>Contribuinte de ICMS {{ m.info(colunas.contribuinte) }}</th><th>ICMS exonerado {{ m.info(colunas.exonerado) }}</th><th>Redutor compras gov. {{ m.info(colunas.redutor_gov) }}</th><th>Anexo XII zero {{ m.info(colunas.anexo_xii_zero) }}</th></tr>
+      <tr><th>Perfil</th><th>Contribuinte de ICMS {{ m.info(colunas.contribuinte) }}</th><th>ICMS exonerado {{ m.info(colunas.exonerado) }}</th><th>Redutor compras gov. {{ m.info(colunas.redutor_gov) }}</th><th>CBS zero nos anexos {{ m.info(colunas.anexo_xii_zero) }}</th></tr>
       {% for p in P.perfis %}{% set i = loop.index0 %}
       <tr><td class="nome">{{ p.nome }}</td>
         {% for k in ["contribuinte","exonerado","redutor_gov","anexo_xii_zero"] %}<td class="c"><input type="checkbox" data-path="perfis.{{ i }}.{{ k }}" data-tipo="bool" {% if p[k] %}checked{% endif %}></td>{% endfor %}</tr>
@@ -214,7 +224,7 @@
       <label class="chkl"><input id="origImp" type="checkbox"> origem importada (4%)</label>
     </div>
     <div class="f2">
-      <label>Enquadramento CBS<select id="enq">{% for k,n in enquadramentos.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>Enquadramento CBS<select id="enq">{% for a in P.anexos %}<option value="{{ a.id }}" {% if a.id=='anexo_iv' %}selected{% endif %}>{{ a.nome }}</option>{% endfor %}</select></label>
       <label>UF de destino<select id="uf">{% for u in P.ufs %}<option {% if u.uf=='MG' %}selected{% endif %}>{{ u.uf }}</option>{% endfor %}</select></label>
       <label>Destinatário<select id="perfil">{% for p in P.perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
       <label>Tipo de cliente<select id="cliente">{% for c in P.clientes %}<option value="{{ c.id }}" {% if c.id=='hospital' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>

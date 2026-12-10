@@ -38,8 +38,8 @@ def test_difal_so_consumidor_final():
     assert d["difal_pct"] == pytest.approx(0.18 - 0.12)
 
 
-def test_orgao_publico_anexo_xii_zero_e_redutor_fora_do_anexo():
-    zero = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_xii"},
+def test_orgao_publico_anexo_iv_zero_e_redutor_fora_do_anexo():
+    zero = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"},
                         {"uf": "MG", "perfil": "orgao", "cliente": "licitacao", "capag": "A"})
     assert zero["cbs_pct"] == 0
     geral = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"},
@@ -60,3 +60,22 @@ def test_credito_cbs_nacional_abate_recolhimento():
 def test_exonerado_fora_de_mg_recusado():
     with pytest.raises(ValueError):
         motor.compor(P(), {"canal": "importado", "fob_usd": 10}, {"uf": "SP", "perfil": "pj_exon", "cliente": "hospital"})
+
+
+def test_anexo_xii_zero_para_qualquer_cliente():
+    d = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_xii"}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
+    assert d["cbs_pct"] == 0
+
+
+def test_cebas_anexo_iv_zero_e_higiene_sem_zero():
+    z = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"})
+    assert z["cbs_pct"] == 0
+    h = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_viii"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"})
+    assert h["cbs_pct"] == pytest.approx(0.1135 * 0.4)
+
+
+def test_versao_antiga_sem_anexos_e_completada():
+    from goldmed.padroes import completar
+    antigo = P(); del antigo["anexos"]; antigo["federais"]["cbs"] = 0.104
+    novo = completar(antigo)
+    assert novo["federais"]["cbs"] == 0.104 and len(novo["anexos"]) == 9

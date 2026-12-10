@@ -6,11 +6,11 @@ Preço sem CBS (P) = (custo − ST da compra) / (1 − Σ percentuais) + repasse
 CBS é calculada por fora sobre P; o cliente paga P + CBS + ST (quando houver).
 """
 
-ENQUADRAMENTOS = {
-    "geral": "Alíquota geral",
-    "anexo_iv": "Anexo IV (redução de 60%)",
-    "anexo_xii": "Anexo IV e XII (60%; zero para órgão público e CEBAS)",
-}
+def anexo(P, enquadramento):
+    for a in P.get("anexos", []):
+        if a["id"] == enquadramento:
+            return a
+    raise ValueError(f"Enquadramento desconhecido: {enquadramento}")
 
 
 def _uf(P, sigla):
@@ -42,16 +42,15 @@ def frete_pct(P, sigla):
 def aliquota_cbs(P, enquadramento, perfil):
     """Alíquota de CBS da venda e a memória de como foi obtida."""
     f = P["federais"]
+    a = anexo(P, enquadramento)
     base = f["cbs"]
     passos = [("Alíquota de referência", base)]
-    if enquadramento == "anexo_xii" and perfil["anexo_xii_zero"]:
-        red = f["red_anexo_xii_publico"]
-        passos.append(("Anexo XII para órgão público/CEBAS", -base * red))
-        base = base * (1 - red)
-    elif enquadramento in ("anexo_iv", "anexo_xii"):
-        red = f["red_anexo_iv"]
-        passos.append(("Redução Anexo IV", -base * red))
-        base = base * (1 - red)
+    if a["zero_publico"] and perfil.get("anexo_xii_zero"):
+        passos.append((f"{a['nome'].split(' · ')[0]}: zero para órgão público/CEBAS ({a['lei']})", -base))
+        base = 0.0
+    elif a["reducao"]:
+        passos.append((f"{a['nome'].split(' · ')[0]}: redução de {a['reducao']*100:.0f}% ({a['lei']})".replace(".", ","), -base * a["reducao"]))
+        base = base * (1 - a["reducao"])
     if perfil["redutor_gov"] and base > 0:
         r = f["redutor_compras_gov"]
         ref = base if f["redutor_cumulativo"] else f["cbs"]
@@ -91,7 +90,7 @@ def custo_compra(P, item, enquadramento="geral"):
     if item.get("cbs_compra_pct") not in (None, ""):
         cbs_compra = float(item["cbs_compra_pct"])
     else:
-        red = P["federais"]["red_anexo_iv"] if enquadramento in ("anexo_iv", "anexo_xii") else 0.0
+        red = anexo(P, enquadramento)["reducao"] if P.get("anexos") else 0.0
         cbs_compra = P["federais"]["cbs"] * (1 - red)
     cred_cbs = nf * cbs_compra if P["federais"]["credito_cbs_nacional"] else 0.0
     linhas += [

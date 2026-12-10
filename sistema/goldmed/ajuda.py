@@ -7,8 +7,6 @@ CAMPOS = {
     "federais.ibs_no_preco": "Marque apenas se a contabilidade orientar a destacar e cobrar o IBS de teste na nota. Hoje fica desmarcado.",
     "federais.irpj": "Percentual sobre a receita reservado para o Imposto de Renda. Entra como custo dentro do preço.",
     "federais.csll": "Percentual sobre a receita reservado para a CSLL. Entra como custo dentro do preço.",
-    "federais.red_anexo_iv": "Desconto na alíquota da CBS para dispositivos médicos listados no Anexo IV da LC 214. Ex.: 60% de redução faz 11,35% virar 4,54%.",
-    "federais.red_anexo_xii_publico": "Para itens do Anexo XII vendidos a órgão público ou entidade CEBAS. 100% significa CBS zero na nota.",
     "federais.redutor_compras_gov": "Desconto da CBS nas vendas para a administração pública direta, autarquias e fundações. Vale mesmo para itens fora dos anexos.",
     "federais.redutor_cumulativo": "Marcado: o redutor de compras governamentais é aplicado depois da redução do anexo (um desconto em cima do outro).",
     "federais.credito_cbs_nacional": "Na compra de fornecedor nacional, a CBS destacada na nota de compra é descontada da CBS a pagar na venda. Por isso ela não entra no custo.",
@@ -58,6 +56,8 @@ COLUNAS = {
     "contribuinte": "Tem inscrição estadual e recolhe o próprio DIFAL.",
     "exonerado": "Venda em MG com ICMS dispensado. Mostra o ICMS desonerado na nota.",
     "redutor_gov": "Aplica o redutor de compras governamentais na CBS.",
-    "anexo_xii_zero": "Itens do Anexo XII saem com CBS zero.",
+    "anexo_xii_zero": "Aplica a alíquota zero dos arts. 144 a 146 da LC 214: itens dos anexos marcados como 'zero p/ órgão público e CEBAS' saem com CBS zero para este destinatário.",
+    "anexo_reducao": "Redução da alíquota da CBS em qualquer venda. 60% faz 11,35% virar 4,54%. 100% = alíquota zero.",
+    "anexo_zero": "Marcado: o item fica com CBS zero quando o destinatário é órgão público (adm. direta, autarquia, fundação) ou entidade de saúde com CEBAS que atende o SUS.",
     "base_dupla": "O estado calcula o DIFAL com base dupla (ICMS por dentro duas vezes).",
 }
