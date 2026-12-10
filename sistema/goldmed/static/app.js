@@ -58,7 +58,10 @@
     d.compra.linhas.forEach(([n, v, t]) => {
       h += linha(n, t === "brl" ? fmtR(v) : t === "usd" ? "US$ " + fmtN(v) : fmtN(v), n.startsWith("Custo") ? "tot" : "");
     });
-    h += `</table><p class="nota">${d.compra.nota}</p>`;
+    h += `</table>`;
+    if (d.compra.alternativa) { const a = d.compra.alternativa, dif = d.compra.custo - a.custo;
+      h += `<p class="alt-cambio">Com o câmbio ${a.tipo === "manual" ? "manual (reserva)" : "automático"} de ${fmtR(a.cambio).replace("R$ ", "R$ ")} o custo seria <b>${fmtR(a.custo)}</b> (${dif >= 0 ? "R$ " + (dif).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " a menos" : "R$ " + (-dif).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " a mais"}).</p>`; }
+    h += `<p class="nota">${d.compra.nota}</p>`;
     h += `<h3>2. Preço de venda <span class="regra" title="Regra de ICMS aplicada a esta venda">${d.regra_icms}</span></h3><table class="res">`;
     d.partes.forEach((p) => { h += `<tr><td>${p.nome}</td><td>${fmtP(p.pct)}</td><td>${fmtR(p.rs)}</td></tr>`; });
     h += `<tr class="tot"><td>Soma sobre o preço</td><td>${fmtP(d.soma_pct)}</td><td></td></tr>`;
@@ -150,5 +153,12 @@
     msg(`Cotação atualizada: média PTAX R$ ${d.ptax.media.toLocaleString("pt-BR", { minimumFractionDigits: 4 })}. Câmbio em uso: R$ ${d.cambio.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}.`, "ok");
     setTimeout(() => { location.hash = "s3"; location.reload(); }, 1200);
   });
+  // clicar num quadro de câmbio troca o modo em uso (vale ao salvar)
+  document.querySelectorAll(".cambio-op").forEach((q) => q.addEventListener("click", (e) => {
+    if (e.target.closest("button")) return;
+    const sel = document.querySelector('[data-path="compra.cambio_modo"]'); sel.value = q.dataset.modo;
+    document.querySelectorAll(".cambio-op").forEach((x) => x.classList.toggle("escolhido", x === q));
+    agenda();
+  }));
   compor();
 })();

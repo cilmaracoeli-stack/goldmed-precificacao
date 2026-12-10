@@ -93,7 +93,7 @@ PADROES = {
             {"nome": "VUELO PHARMA", "regra": "pct", "pct": 0.02},
             {"nome": "HELIANTO", "regra": "embutido", "pct": 0.0},
             {"nome": "CARDINAL HEALTH", "regra": "embutido", "pct": 0.0},
-            {"nome": "POOLFIX (confirmar: Pooltex ou Polar Fix)", "regra": "media_se", "pct": 0.0},
+            {"nome": "POOLTEX", "regra": "media_se", "pct": 0.0},
         ],
     },
     "venda": {
@@ -160,6 +160,9 @@ def completar(dados):
         if a.get("id") in textos:
             for k in ("nome", "lei", "explica"):
                 a[k] = textos[a["id"]][k]
+    for f in dados.get("compra", {}).get("fornecedores_frete", []):
+        if str(f.get("nome", "")).upper().startswith("POOLFIX"):
+            f["nome"] = "POOLTEX"  # confirmado pela Cilmara em 10/12/2026
     nomes = {x["id"]: x["nome"] for x in base["perfis"]}
     for x in dados.get("perfis", []):
         if x.get("id") in nomes:

@@ -115,17 +115,26 @@
     <h3>Importação direta</h3>
     <p class="formula">Custo = FOB US$ × câmbio × fator de importação<br>Câmbio = média da PTAX venda dos últimos {{ P.compra.cambio_dias }} dias + {{ '%.0f'|format(P.compra.cambio_acrescimo*100) }}%</p>
     {% set pt = P.compra.ptax %}
-    <div class="caixa-cambio">
-      <div>
-        <small>Câmbio em uso agora</small>
-        <b id="cambioValor">R$ {{ '%.4f'|format(cambio_atual[0])|replace('.',',') }}</b>
-        <span id="cambioOrigem">{{ cambio_atual[1] }}</span>
-        {% if pt %}<small id="cambioPtax">PTAX venda de {{ pt.inicio[8:10] }}/{{ pt.inicio[5:7] }} a {{ pt.fim[8:10] }}/{{ pt.fim[5:7] }}/{{ pt.fim[:4] }}: {{ pt.n }} cotações, média R$ {{ '%.4f'|format(pt.media)|replace('.',',') }}, última R$ {{ '%.4f'|format(pt.ultima)|replace('.',',') }} · consultado em {{ pt.consultado_em[8:10] }}/{{ pt.consultado_em[5:7] }}</small>
-        {% else %}<small id="cambioPtax">Ainda não há cotação do Banco Central salva.</small>{% endif %}
-        {% if erro_ptax %}<small class="erro">{{ erro_ptax }}</small>{% endif %}
+    {% set cs = cambios %}
+    <div class="cambios">
+      <div class="cambio-op {% if cs.em_uso=='auto' %}em-uso{% endif %}" data-modo="auto" title="Clique para usar este câmbio">
+        {% if cs.em_uso=='auto' %}<em class="selo-uso">EM USO</em>{% endif %}
+        <small>Câmbio automático · média PTAX + {{ '%.0f'|format(P.compra.cambio_acrescimo*100) }}%</small>
+        <b>{% if cs.auto %}R$ {{ '%.4f'|format(cs.auto)|replace('.',',') }}{% else %}indisponível{% endif %}</b>
+        {% if pt %}<span>PTAX venda de {{ pt.inicio[8:10] }}/{{ pt.inicio[5:7] }} a {{ pt.fim[8:10] }}/{{ pt.fim[5:7] }}/{{ pt.fim[:4] }}: {{ pt.n }} cotações, média R$ {{ '%.4f'|format(pt.media)|replace('.',',') }}, última R$ {{ '%.4f'|format(pt.ultima)|replace('.',',') }} · consultado em {{ pt.consultado_em[8:10] }}/{{ pt.consultado_em[5:7] }}</span>
+        {% else %}<span>Ainda não há cotação do Banco Central salva.</span>{% endif %}
+        {% if erro_ptax %}<span class="erro">{{ erro_ptax }}</span>{% endif %}
+        <button type="button" id="atualizarCambio" class="sec" title="Consulta agora a PTAX do Banco Central (precisa de internet)">Atualizar cotação agora</button>
       </div>
-      <button type="button" id="atualizarCambio" class="sec" title="Consulta agora a PTAX do Banco Central (precisa de internet)">Atualizar cotação agora</button>
+      <div class="cambio-op {% if cs.em_uso=='manual' %}em-uso{% endif %}" data-modo="manual" title="Clique para usar este câmbio">
+        {% if cs.em_uso=='manual' %}<em class="selo-uso">EM USO</em>{% endif %}
+        <small>Câmbio manual · reserva</small>
+        <b>R$ {{ '%.4f'|format(cs.manual)|replace('.',',') }}</b>
+        <span>Valor digitado no campo "Câmbio manual (reserva)". Usado quando o modo é manual ou quando não há cotação do Banco Central.</span>
+        {% if cs.auto %}<span>Diferença para o automático: {{ '%+.1f'|format((cs.manual/cs.auto-1)*100)|replace('.',',') }}%</span>{% endif %}
+      </div>
     </div>
+    <p class="exp">Para trocar o câmbio em uso, clique no quadro desejado (ou mude "Como obter o câmbio") e salve uma nova versão. O teste da composição mostra o custo com os dois câmbios.</p>
     <div class="cols4">
       <div class="campo"><span class="rot">Como obter o câmbio {{ m.info(textos.get("compra.cambio_modo")) }}</span>
         <select data-path="compra.cambio_modo" data-tipo="txt">

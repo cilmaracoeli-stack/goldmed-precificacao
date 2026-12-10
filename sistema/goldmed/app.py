@@ -86,7 +86,7 @@ def tela_inicio(request: Request):
             pass
     hist = banco.historico(8)
     return tpl.TemplateResponse(request, "inicio.html", {
-        "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cenarios": cenarios, "historico": hist,
+        "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cambios": motor.cambios(P), "cenarios": cenarios, "historico": hist,
         "pendencias": [ROTULOS_VALIDAR[k] for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR],
         "n_versoes": len(banco.historico(1000)),
     })
@@ -98,7 +98,7 @@ def tela_parametros(request: Request):
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), 
-        "cambio_atual": motor.cambio_efetivo(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
+        "cambio_atual": motor.cambio_efetivo(v["dados"]), "cambios": motor.cambios(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
         "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS, "colunas_frete": ajuda.COLUNAS_FRETE,
     })
 

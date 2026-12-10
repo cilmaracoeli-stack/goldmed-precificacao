@@ -125,7 +125,7 @@ def test_frete_por_fornecedor():
     f = lambda nome: motor.custo_compra(p, {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12, "fornecedor": nome})["custo"]
     assert f("CIRÚRGICA FERNANDES") == pytest.approx(100 + 2 - 12)
     assert f("HELIANTO") == pytest.approx(100 - 12)
-    assert f("POOLFIX (confirmar: Pooltex ou Polar Fix)") == pytest.approx(100 + 4.5 - 12)
+    assert f("POOLTEX") == pytest.approx(100 + 4.5 - 12)
     assert f("OUTRO") == pytest.approx(100 - 12)
 
 
@@ -139,3 +139,11 @@ def test_buscar_ptax_calcula_media():
         def __exit__(self, *a): pass
     d = cambio.buscar_ptax(30, hoje=date(2026, 12, 10), abrir=lambda url, timeout: R(json.dumps(resp).encode()))
     assert d["media"] == 5.5 and d["n"] == 2 and d["fim"] == "2026-12-10"
+
+
+def test_dois_cambios_e_custo_alternativo():
+    p = P(); p["compra"]["ptax"] = {"media": 5.7045, "n": 22, "dias": 30, "inicio": "2026-11-10", "fim": "2026-12-10", "ultima": 5.7344, "consultado_em": "2026-12-10"}
+    cs = motor.cambios(p)
+    assert cs["em_uso"] == "auto" and cs["auto"] == pytest.approx(5.7045 * 1.22) and cs["manual"] == 6.0
+    c = motor.custo_compra(p, {"canal": "importado", "fob_usd": 10})
+    assert c["alternativa"]["tipo"] == "manual" and c["alternativa"]["custo"] == pytest.approx(10 * 6 * 1.56)

@@ -72,6 +72,15 @@ def cambio_efetivo(P):
     return c["cambio"], "Valor manual"
 
 
+def cambios(P):
+    """Os dois câmbios lado a lado: automático (PTAX + acréscimo) e manual (reserva), e qual está em uso."""
+    c = P["compra"]
+    pt = c.get("ptax")
+    auto = pt["media"] * (1 + c["cambio_acrescimo"]) if pt and pt.get("media") else None
+    em_uso = "auto" if (c.get("cambio_modo", "manual") == "auto" and auto) else "manual"
+    return {"auto": auto, "manual": c["cambio"], "em_uso": em_uso, "ptax": pt}
+
+
 def frete_fornecedor(P, nome):
     """Percentual de frete da compra nacional e a regra aplicada."""
     c = P["compra"]
@@ -104,7 +113,12 @@ def custo_compra(P, item, enquadramento="geral"):
             ("Fator de importação (hedge + nacionalização)", c["fator_importacao"], "num"),
             ("Custo de entrada", custo, "brl"),
         ]
-        return {"custo": custo, "st": 0.0, "credito_cbs": 0.0, "linhas": linhas,
+        cs = cambios(P)
+        outro = "manual" if cs["em_uso"] == "auto" else "auto"
+        alternativa = None
+        if cs[outro]:
+            alternativa = {"tipo": outro, "cambio": cs[outro], "custo": fob * cs[outro] * c["fator_importacao"]}
+        return {"custo": custo, "st": 0.0, "credito_cbs": 0.0, "linhas": linhas, "alternativa": alternativa,
                 "nota": "CBS e ICMS da importação: crédito só contábil, não reduz o custo (regime especial, sem ICMS na entrada)."}
     nf = float(item.get("nf_valor") or 0)
     ipi = float(item.get("ipi") or 0) if c["ipi_no_custo"] else 0.0
