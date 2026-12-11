@@ -113,6 +113,8 @@ PADROES = {
         "outras_despesas": 0.005,
         "frete_regiao": {"MG": 0.06, "SE": 0.045, "S": 0.04, "CO": 0.055, "NE": 0.06, "N": 0.06},
         "pedido_minimo": {"MG": 800, "SE": 1500, "Outras": 2500},
+        # distribuidor (Revenda Atacadista): frete CIF só acima deste valor de mercadoria sem CBS (Cilmara 11/12); até ele, FOB
+        "cif_distribuidor": 5000,
     },
     # comissão por perfil de vendedor (decisão da Cilmara, 10/12/2026). Se o vendedor reduzir a margem
     # de contribuição na proposta, a comissão cai na mesma proporção.

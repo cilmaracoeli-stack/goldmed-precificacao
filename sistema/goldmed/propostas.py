@@ -63,6 +63,43 @@ def pedido_minimo(P, uf):
     return pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras"))
 
 
+PERFIS_LISTA_VENDEDOR = ("representante", "externo")
+
+
+def lista_vendedores(P):
+    """Representantes e vendedores externos (nomes em Parâmetros > Comissão > "Quem está neste perfil").
+    Na Diretoria, quem faz a proposta escolhe o vendedor nesta lista (Cilmara 11/12)."""
+    out = []
+    for pf in P["comissoes"]["perfis"]:
+        if pf["id"] in PERFIS_LISTA_VENDEDOR:
+            for n in (pf.get("membros") or "").split(","):
+                if n.strip():
+                    out.append({"nome": n.strip(), "perfil": pf["id"], "perfil_nome": pf["nome"]})
+    return out
+
+
+def perfil_do_vendedor(P, nome):
+    """Perfil de comissão pelo nome (lista "Quem está neste perfil"); None se o nome não estiver em nenhum."""
+    n = (nome or "").strip().lower()
+    for pf in P["comissoes"]["perfis"]:
+        if n and n in [x.strip().lower() for x in (pf.get("membros") or "").split(",")]:
+            return pf["id"]
+    return None
+
+
+def frete_da_proposta(P, venda, mercadoria, pm):
+    """Modalidade de frete da proposta.
+    Distribuidor (Revenda Atacadista): CIF só quando a mercadoria sem CBS passa de venda.cif_distribuidor (R$ 5.000); até ele, FOB.
+    Demais tipos: regra atual (pedido mínimo da UF com frete incluso)."""
+    if venda.get("cliente") == "rev_atac":
+        lim = float(P["venda"].get("cif_distribuidor") or 5000)
+        cif = mercadoria > lim
+        return {"distribuidor": True, "limite": lim, "modalidade": "CIF" if cif else "FOB",
+                "texto": (f"Frete CIF (por conta da GoldMed): pedido acima de R$ {motor._brl(lim)} em mercadoria, sem a CBS."
+                          if cif else f"Frete FOB (por conta do cliente). Frete CIF para pedidos acima de R$ {motor._brl(lim)} em mercadoria, sem a CBS.")}
+    return {"distribuidor": False, "limite": pm, "modalidade": "CIF", "texto": None}
+
+
 def destinatario(P, c):
     """Monta a venda (UF, destinatário, tipo de cliente) a partir do cabeçalho da proposta."""
     tipo_prop = c.get("tipo") or "direta"
@@ -90,7 +127,7 @@ def destinatario(P, c):
             avisos.append("Este CNPJ não está marcado como órgão estadual de MG: a isenção vale só para a administração estadual direta, autarquias e fundações estaduais de MG (não municípios). Confira na relação da SEF/MG.")
     elif venda["perfil"] == "pj_exon" and tipo_prop == "direta":
         avisos.append("Cliente marcado com ICMS exonerado: a proposta mostra o preço com ICMS, o desconto do ICMS e o preço sem ICMS.")
-    venda["vendedor"] = c.get("vendedor") or None
+    venda["vendedor"] = perfil_do_vendedor(P, c.get("vendedor_nome")) or c.get("vendedor") or None
     venda["capag"] = c.get("capag") or "A"
     return venda, avisos, cli
 
@@ -183,7 +220,14 @@ def calcular(P, c):
         soma["desonerado"] = sum(l["tot"].get("desonerado", 0) for l in ok)
     soma["mc_pct"] = soma["margem_rs"] / soma["preco"] if soma["preco"] else None
     pm = pedido_minimo(P, venda["uf"])
-    if pm and ok and soma["total_un"] < pm:
+    frete = frete_da_proposta(P, venda, soma["preco"] if ok else 0.0, pm)
+    if frete["distribuidor"]:
+        if ok and frete["modalidade"] == "FOB":
+            falta = frete["limite"] - soma["preco"]
+            avisos.append(f"Distribuidor: frete CIF só acima de R$ {motor._brl(frete['limite'])} em mercadoria sem CBS. "
+                          f"Esta proposta tem R$ {motor._brl(soma['preco'])}, então sai com frete FOB (por conta do cliente). "
+                          f"Faltam R$ {motor._brl(falta + 0.01)} para o frete CIF.")
+    elif pm and ok and soma["total_un"] < pm:
         avisos.append(f"Total abaixo do pedido mínimo da UF ({motor._brl(pm)}): avise o cliente ou inclua o custo de frete.")
     abaixo = [l["codigo"] for l in ok if l["abaixo_minimo"]]
     bloqueio = None
@@ -197,12 +241,16 @@ def calcular(P, c):
     tipos = {x["id"]: x["nome"] for x in P["clientes"]}
     return {"venda": venda, "perfil_nome": nomes.get(venda["perfil"], venda["perfil"]), "tipo_nome": tipos.get(venda["cliente"], venda["cliente"]),
             "cliente": clientes.resumo(cli) if cli else None, "linhas": linhas, "totais": soma, "avisos": avisos, "bloqueio": bloqueio, "pedido_minimo": pm,
-            "frete_pct": motor.frete_pct(P, venda["uf"])}
+            "frete_pct": motor.frete_pct(P, venda["uf"]), "frete": frete}
 
 
-def salvar(P, c, autor):
+def salvar(P, c, autor, perfil="diretoria"):
     if not (autor or "").strip():
         raise ValueError("Escreva seu nome antes de salvar, para o histórico mostrar quem fez a proposta.")
+    if perfil == "comercial":
+        c = {**c, "vendedor_nome": autor.strip()}  # usuário comercial: a proposta é sempre do próprio vendedor
+    if not (c.get("vendedor_nome") or "").strip():
+        raise ValueError("Informe o vendedor responsável pela proposta (campo \"Vendedor responsável\").")
     r = calcular(P, c)
     if r["bloqueio"] and (c.get("situacao") or "rascunho") != "rascunho":
         raise ValueError(r["bloqueio"])
@@ -214,8 +262,9 @@ def salvar(P, c, autor):
         if outra and outra["id"] != c.get("id"):
             raise ValueError(f"O pedido Fluxis {ped} já está vinculado à proposta {outra['numero']}. Confira o número.")
     c = {**c, "pedido_fluxis": ped or None}
-    dados = {k: c.get(k) for k in ("id", "tipo", "cnpj", "modo", "uf", "tipo_cliente", "vendedor", "capag", "processo", "orgao", "destinatario_texto",
+    dados = {k: c.get(k) for k in ("id", "tipo", "cnpj", "modo", "uf", "tipo_cliente", "vendedor", "vendedor_nome", "capag", "processo", "orgao", "destinatario_texto",
                                    "condicoes", "itens", "situacao", "data", "pedido_fluxis", "pedido_fluxis_data")}
+    dados["vendedor_nome"] = (dados.get("vendedor_nome") or "").strip()
     dados["cliente_nome"] = (r["cliente"] or {}).get("razao_social") or c.get("destinatario_texto") or "—"
     dados["total"] = r["totais"]["total_un"]
     dados["calculo"] = r

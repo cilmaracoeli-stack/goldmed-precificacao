@@ -536,7 +536,8 @@ def tela_propostas(request: Request):
     P = v["dados"]
     return tpl.TemplateResponse(request, "propostas.html", {"pagina": "propostas", "v": v, "P": P, "ufs": [u["uf"] for u in P["ufs"]],
                                                            "tipos_proposta": propostas.TIPOS, "condicoes": propostas.CONDICOES_PADRAO,
-                                                           "empresa": propostas.empresa(), "textos": ajuda.CAMPOS, "validar": set(), **_ctx_cli(P)})
+                                                           "empresa": propostas.empresa(), "textos": ajuda.CAMPOS, "validar": set(),
+                                                           "vendedores": propostas.lista_vendedores(P), **_ctx_cli(P)})
 
 
 @app.post("/api/propostas/calcular")
@@ -568,7 +569,7 @@ async def api_proposta_salvar(request: Request):
     P = _vigente()["dados"]
     c = await request.json()
     try:
-        pid, numero = propostas.salvar(P, c.get("proposta") or {}, c.get("autor") or "")
+        pid, numero = propostas.salvar(P, c.get("proposta") or {}, c.get("autor") or "", acesso.perfil_do_cookie(request.cookies.get(acesso.COOKIE)))
     except ValueError as e:
         return JSONResponse({"erro": str(e)}, status_code=400)
     return {"id": pid, "numero": numero, "lista": banco.listar_propostas()}

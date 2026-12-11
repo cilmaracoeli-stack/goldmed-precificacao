@@ -257,7 +257,7 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
     c = _base_clientes(tmp_path, monkeypatch)
     assert c.get("/propostas").status_code == 200
     # licitação com ICMS exonerado para órgão estadual de MG
-    corpo = {"tipo": "licitacao_exon", "modo": "cnpj", "cnpj": "19843929000100", "processo": "Pregão 37/2026", "capag": "B",
+    corpo = {"vendedor_nome": "Evandro", "tipo": "licitacao_exon", "modo": "cnpj", "cnpj": "19843929000100", "processo": "Pregão 37/2026", "capag": "B",
              "itens": [{"codigo": "1108", "qtd": 10}, {"codigo": "NAOEXISTE", "qtd": 1}]}
     r = c.post("/api/propostas/calcular", json=corpo).json()
     l = r["linhas"][0]
@@ -284,7 +284,7 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
     assert abs(d["totais"]["total_un"] - 5 * (ld["preco"] + ld["cbs_rs"] + ld["st_rs"])) < 1e-6
     # salvar exige nome; depois numera e imprime
     assert c.post("/api/propostas", json={"proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).status_code == 400
-    s = c.post("/api/propostas", json={"autor": "Teste", "proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).json()
+    s = c.post("/api/propostas", json={"autor": "Teste", "proposta": {"vendedor_nome": "Evandro", "tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).json()
     assert s["numero"].endswith("-0002") and len(s["lista"]) == 2
     h = c.get(f"/propostas/{s['id']}/imprimir")
     assert h.status_code == 200 and "PROPOSTA COMERCIAL" in h.text and "CLINICA TESTE" in h.text and "DIFAL" in h.text
@@ -292,7 +292,7 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
 
 def test_proposta_ganha_exige_pedido_fluxis(tmp_path, monkeypatch):
     c = _base_clientes(tmp_path, monkeypatch)
-    prop = {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}], "situacao": "ganha"}
+    prop = {"vendedor_nome": "Evandro", "tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}], "situacao": "ganha"}
     r = c.post("/api/propostas", json={"autor": "T", "proposta": prop})
     assert r.status_code == 400 and "pedido" in r.json()["erro"]
     s = c.post("/api/propostas", json={"autor": "T", "proposta": {**prop, "pedido_fluxis": "10536"}}).json()
@@ -347,3 +347,30 @@ def test_simples_com_regime_regular_ibs_cbs(tmp_path, monkeypatch):
     assert abs(t2["linhas"][0]["preco"] - t1["linhas"][0]["preco"]) < 1e-9  # preço da GoldMed não muda
     assert clientes.estatisticas()["simples_regular"] == 1
     assert c.post("/api/clientes/11222333000181", json={"autor": "A", "simples": "outro"}).json()["simples"] == "nao_verificado"
+
+
+def test_proposta_vendedor_e_frete_cif_distribuidor(tmp_path, monkeypatch):
+    """Cilmara 11/12: vendedor responsável na proposta (lista de representantes/externos) e frete CIF p/ distribuidor > R$ 5.000 sem CBS."""
+    c = _base_clientes(tmp_path, monkeypatch)
+    c.get("/propostas")
+    base = {"tipo": "direta", "modo": "tipo", "tipo_cliente": "rev_atac", "uf": "SP", "itens": [{"codigo": "1108", "qtd": 10}]}
+    r = c.post("/api/propostas/calcular", json=base).json()
+    assert r["frete"]["distribuidor"] and r["frete"]["modalidade"] == "FOB" and r["totais"]["preco"] < 5000
+    assert any("frete FOB" in a for a in r["avisos"])
+    un = r["linhas"][0]["preco"]
+    qtd = int(5000 / un) + 1
+    r = c.post("/api/propostas/calcular", json={**base, "itens": [{"codigo": "1108", "qtd": qtd}]}).json()
+    assert r["totais"]["preco"] > 5000 and r["frete"]["modalidade"] == "CIF"
+    # outro tipo de cliente segue o pedido mínimo da UF
+    r = c.post("/api/propostas/calcular", json={**base, "tipo_cliente": "hospital"}).json()
+    assert not r["frete"]["distribuidor"]
+    # vendedor obrigatório; nome da lista define o perfil de comissão
+    s = c.post("/api/propostas", json={"proposta": base, "autor": "Ana"})
+    assert s.status_code == 400 and "vendedor" in s.json()["erro"].lower()
+    s = c.post("/api/propostas", json={"proposta": {**base, "vendedor_nome": "Evandro", "vendedor": "interno"}, "autor": "Ana"}).json()
+    d = c.get(f"/api/propostas/{s['id']}").json()
+    assert d["vendedor_nome"] == "Evandro" and d["calculo"]["venda"]["vendedor"] == "representante"
+    assert any(p["vendedor_nome"] == "Evandro" for p in c.get("/api/propostas?q=Evandro").json())
+    html = c.get(f"/propostas/{s['id']}/imprimir").text
+    assert "Vendedor responsável" in html and "Frete FOB" in html
+    assert 'value="Evandro"' in c.get("/propostas").text  # lista de representantes/externos na Diretoria

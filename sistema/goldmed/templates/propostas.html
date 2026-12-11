@@ -20,8 +20,8 @@
   <summary>Como usar esta tela</summary>
   <ol>
     <li><b>Escolha o tipo de proposta.</b> <b>Proposta direta</b>: venda para hospital, clínica, revenda ou pessoa física, com a margem do tipo de cliente. <b>Licitação</b>: usa a margem, a comissão e o prêmio de risco (CAPAG) de licitação. <b>Licitação com ICMS exonerado</b>: só órgão estadual de MG (administração direta, autarquias e fundações estaduais); mostra o valor com ICMS, o ICMS desonerado (18%) e o valor sem ICMS, como na proposta da FHEMIG.</li>
-    <li><b>Escolha o cliente</b> pelo CNPJ (o sistema usa a UF, o tipo e as marcações do cadastro: órgão público com redutor, CEBAS, ICMS exonerado, Simples) ou, se ele não estiver cadastrado, pelo tipo de cliente e a UF. Em licitação, preencha o número do processo e o órgão.</li>
-    <li><b>Inclua os itens:</b> digite o SKU ou parte do nome, a quantidade e, se quiser, a descrição do edital e a marca. O preço vem da tabela; você pode digitar outro preço e o sistema mostra a margem que sobra. Abaixo do preço mínimo a linha fica vermelha e precisa de aprovação da Diretoria.</li>
+    <li><b>Escolha o cliente</b> pelo CNPJ (o sistema usa a UF, o tipo e as marcações do cadastro: órgão público com redutor, CEBAS, ICMS exonerado, Simples) ou, se ele não estiver cadastrado, pelo tipo de cliente e a UF. Em licitação, preencha o número do processo e o órgão. <b>Vendedor responsável</b>: na Diretoria, escolha o representante ou vendedor externo na lista (os nomes vêm de Parâmetros &gt; Comissão); no usuário Comercial a proposta fica no nome de quem a faz. <b>Distribuidor</b> (Revenda Atacadista): frete CIF só quando a mercadoria, sem a CBS, passa de R$ 5.000; até esse valor o frete é FOB (por conta do cliente) e a proposta diz isso.</li>
+    <li><b>Inclua os itens:</b> digite o SKU ou parte do nome, a quantidade e, se quiser, a descrição do edital e a marca. O preço vem da tabela; você pode digitar outro preço e o sistema mostra a margem que sobra. Abaixo do preço mínimo a linha fica vermelha, com o motivo, e a proposta só pode ser salva como rascunho.</li>
     <li><b>Confira os impostos de cada linha</b>, na mesma ordem da nota fiscal: valor do produto (preço sem CBS), ICMS destacado, <b>DIFAL</b> (consumidor final fora de MG), base da CBS (preço − ICMS − DIFAL), CBS, ST quando houver e total da linha. Embaixo, o quadro "Cálculo do imposto" soma tudo, como na nota.</li>
     <li><b>Revise as condições</b> (pagamento, entrega, validade, observações), escreva seu nome e clique em <b>Salvar proposta</b>. Depois use <b>Imprimir / PDF</b> para gerar o documento que vai para o cliente.</li>
     <li><b>Ganhou?</b> Lance o pedido de venda no Fluxis, abra a proposta, mude a situação para <b>Ganha</b>, informe o <b>número do pedido Fluxis</b> e salve. Sem o número do pedido o sistema não deixa marcar como ganha. Em "Propostas salvas" dá para buscar pelo número do pedido.</li>
@@ -31,8 +31,8 @@
 
 <details class="card" id="pListaBox">
   <summary><b>Propostas salvas</b> <small id="pListaN"></small></summary>
-  <label class="busca-prop">Buscar {{ m.info("Número da proposta, nome do cliente ou número do pedido Fluxis.") }}<input id="pBuscaProp" placeholder="ex.: 2026-0003, FHEMIG ou 10536"></label>
-  <div class="tab-rolagem"><table class="tab" id="pLista"><thead><tr><th>Número</th><th>Data</th><th>Tipo</th><th>Cliente</th><th class="num">Total</th><th>Situação</th><th>Pedido Fluxis</th><th>Quem fez</th><th></th></tr></thead><tbody></tbody></table></div>
+  <label class="busca-prop">Buscar {{ m.info("Número da proposta, nome do cliente, nome do vendedor ou número do pedido Fluxis.") }}<input id="pBuscaProp" placeholder="ex.: 2026-0003, FHEMIG, Evandro ou 10536"></label>
+  <div class="tab-rolagem"><table class="tab" id="pLista"><thead><tr><th>Número</th><th>Data</th><th>Tipo</th><th>Cliente</th><th class="num">Total</th><th>Situação</th><th>Pedido Fluxis</th><th>Vendedor</th><th>Quem fez</th><th></th></tr></thead><tbody></tbody></table></div>
 </details>
 
 <section class="card">
@@ -52,7 +52,14 @@
       <select id="pTipoCli">{% for t in tipos %}<option value="{{ t.id }}"{% if t.id=='hospital' %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></label>
     <label class="so-tipo so-pf">UF de destino {{ m.info("Estado de entrega. Fora de MG, consumidor final paga o DIFAL na nota da GoldMed.") }}
       <select id="pUf">{% for u in ufs %}<option{% if u=='MG' %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
-    <label>Vendedor {{ m.info("Perfil de comissão: representantes, vendedores internos/externos. Em licitação vale a comissão de licitação do perfil.") }}
+    {% if perfil_de(request) == 'comercial' %}
+    <label>Vendedor responsável {{ m.info("No usuário Comercial a proposta fica sempre no nome de quem a faz: o campo \"Seu nome\", no fim da tela.") }}
+      <input id="pVendNome" readonly placeholder="o seu nome (campo no fim da tela)"></label>
+    {% else %}
+    <label>Vendedor responsável {{ m.info("Representante ou vendedor externo dono da proposta. A lista vem de Parâmetros > Comissão por perfil de vendedor (\"Quem está neste perfil\"). Ao escolher, o perfil de comissão ao lado é ajustado sozinho. Obrigatório para salvar.") }}
+      <select id="pVendNome"><option value="">— escolha o vendedor —</option>{% for v in vendedores %}<option value="{{ v.nome }}" data-perfil="{{ v.perfil }}">{{ v.nome }} · {{ v.perfil_nome }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <label>Perfil de comissão {{ m.info("Representantes, vendedores internos/externos. Em licitação vale a comissão de licitação do perfil. Se o vendedor estiver na lista de um perfil, o sistema usa esse perfil.") }}
       <select id="pVend">{% for v in P.comissoes.perfis %}<option value="{{ v.id }}"{% if v.id==P.comissoes.padrao_tabela %} selected{% endif %}>{{ v.nome }}</option>{% endfor %}</select></label>
     <label class="so-lic">CAPAG {{ m.info("Capacidade de pagamento do órgão (A a D, Tesouro Nacional). Define o prêmio de risco e o prazo de recebimento usados no preço de licitação.") }}
       <select id="pCapag">{% for c in P.capag %}<option>{{ c.c }}</option>{% endfor %}</select></label>

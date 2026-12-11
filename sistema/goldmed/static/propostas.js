@@ -8,6 +8,7 @@
   const post = (u, b) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
   function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); el._t = setTimeout(() => (el.className = "msg oculto"), 8000); }
 
+  const comercial = document.body.dataset.perfil === "comercial";
   let st = novo(), res = null, skus = [], listaCli = [];
   function novo() { return { id: null, numero: null, tipo: "direta", modo: "cnpj", cnpj: null, itens: [{ codigo: "", qtd: 1 }] }; }
 
@@ -59,7 +60,7 @@
   }
   function corpo() {
     return { id: st.id, tipo: st.tipo, modo: st.modo, cnpj: st.modo === "cnpj" ? st.cnpj : null, uf: $("#pUf").value, tipo_cliente: $("#pTipoCli").value,
-      vendedor: $("#pVend").value, capag: $("#pCapag").value, processo: $("#pProcesso").value, destinatario_texto: $("#pDestTexto").value,
+      vendedor: $("#pVend").value, vendedor_nome: comercial ? $("#pAutor").value.trim() : $("#pVendNome").value, capag: $("#pCapag").value, processo: $("#pProcesso").value, destinatario_texto: $("#pDestTexto").value,
       data: $("#pData").value, situacao: $("#pSit").value, itens: st.itens, pedido_fluxis: $("#pPedido").value.trim(), pedido_fluxis_data: $("#pPedidoData").value,
       condicoes: { pagamento: $("#cPag").value, entrega: $("#cEnt").value, validade: $("#cVal").value, observacoes: $("#cObs").value } };
   }
@@ -132,7 +133,7 @@
     const v = res.venda, c = res.cliente, aj = v.ajustes_perfil || {};
     let h = `<div class="tp-ctx"><div><span class="rot">Tipo</span><b>${esc(PR.tipos[st.tipo])}</b></div><div><span class="rot">Destino</span><b>${esc(v.uf)}</b></div>
       <div><span class="rot">Tipo de cliente</span><b>${esc(res.tipo_nome)}</b></div><div><span class="rot">Destinatário fiscal</span><b>${esc(res.perfil_nome)}${aj.exonerado ? " · ICMS exonerado" : ""}</b></div>
-      <div><span class="rot">Frete da região</span><b>${Pc(res.frete_pct, 1)}</b></div><div><span class="rot">Pedido mínimo</span><b>${R(res.pedido_minimo)}</b></div></div>`;
+      <div><span class="rot">Frete da região</span><b>${Pc(res.frete_pct, 1)}</b></div>${res.frete && res.frete.distribuidor ? `<div><span class="rot">Frete (distribuidor)</span><b>${res.frete.modalidade === "CIF" ? "CIF · por conta da GoldMed" : "FOB · por conta do cliente"}</b><br><small>CIF acima de ${R(res.frete.limite)} em mercadoria sem CBS</small></div>` : `<div><span class="rot">Pedido mínimo</span><b>${R(res.pedido_minimo)}</b></div>`}</div>`;
     if (c) {
       h += `<p class="chips"><b>${esc(c.razao_social)}</b> <small>${esc(c.cnpj_fmt)} · ${esc(c.cidade || "")} ${esc(c.uf || "")}</small>
         ${c.redutor_gov ? '<span class="chip ok">Órgão público · redutor de compras governamentais</span>' : ""}
@@ -165,14 +166,15 @@
     $("#pListaN").textContent = `(${l.length})`;
     $("#pLista tbody").innerHTML = l.map((p) => `<tr><td>${esc(p.numero)}</td><td>${esc((p.criado_em || "").slice(0, 10).split("-").reverse().join("/"))}</td><td>${esc(PR.tipos[p.tipo] || p.tipo)}</td>
       <td>${esc(p.cliente)}</td><td class="num">${R(p.total)}</td><td><span class="chip${p.situacao === "ganha" ? " ok" : ""}">${esc({ rascunho: "Rascunho", enviada: "Enviada", ganha: "Ganha", perdida: "Perdida" }[p.situacao] || p.situacao)}</span></td>
-      <td>${p.pedido_fluxis ? `<b>${esc(p.pedido_fluxis)}</b>` : "—"}</td><td>${esc(p.autor)}</td>
-      <td><button type="button" class="sec" data-abrir="${p.id}">Abrir</button> <a class="botao sec" href="/propostas/${p.id}/imprimir" target="_blank">Imprimir</a></td></tr>`).join("") || '<tr><td colspan="9">Nenhuma proposta encontrada.</td></tr>';
+      <td>${p.pedido_fluxis ? `<b>${esc(p.pedido_fluxis)}</b>` : "—"}</td><td>${esc(p.vendedor_nome || "—")}</td><td>${esc(p.autor)}</td>
+      <td><button type="button" class="sec" data-abrir="${p.id}">Abrir</button> <a class="botao sec" href="/propostas/${p.id}/imprimir" target="_blank">Imprimir</a></td></tr>`).join("") || '<tr><td colspan="10">Nenhuma proposta encontrada.</td></tr>';
     document.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => abrir(b.dataset.abrir)));
   }
   async function abrir(id) {
     const d = await (await fetch("/api/propostas/" + id)).json();
     st = { id: d.id, numero: d.numero, tipo: d.tipo, modo: d.modo || (d.cnpj ? "cnpj" : "tipo"), cnpj: d.cnpj, itens: d.itens || [] };
     $("#pUf").value = d.uf || "MG"; $("#pTipoCli").value = d.tipo_cliente || "hospital"; $("#pVend").value = d.vendedor || $("#pVend").value;
+    if (!comercial) { const s = $("#pVendNome"); if (d.vendedor_nome && ![...s.options].some((o) => o.value === d.vendedor_nome)) s.add(new Option(d.vendedor_nome, d.vendedor_nome)); s.value = d.vendedor_nome || ""; }
     $("#pCapag").value = d.capag || "A"; $("#pProcesso").value = d.processo || ""; $("#pDestTexto").value = d.destinatario_texto || ""; $("#pData").value = d.data || "";
     $("#pSit").value = d.situacao || "rascunho"; $("#pPedido").value = d.pedido_fluxis || ""; $("#pPedidoData").value = d.pedido_fluxis_data || ""; ganha();
     const c = d.condicoes || {}; $("#cPag").value = c.pagamento || ""; $("#cEnt").value = c.entrega || ""; $("#cVal").value = c.validade || ""; $("#cObs").value = c.observacoes || "";
@@ -205,5 +207,7 @@
   $("#pBuscaProp").addEventListener("input", () => { clearTimeout(lista._t); lista._t = setTimeout(lista, 250); });
   function hoje() { $("#pData").value = new Date().toISOString().slice(0, 10); }
   $("#pAutor").value = localStorage.getItem("gm_autor") || "";
+  if (comercial) { const f = () => { $("#pVendNome").value = $("#pAutor").value; }; f(); $("#pAutor").addEventListener("input", f); }
+  else $("#pVendNome").addEventListener("change", (e) => { const o = e.target.selectedOptions[0]; if (o && o.dataset.perfil) $("#pVend").value = o.dataset.perfil; calc(); });
   hoje(); visivel(); desenhar(); lista(); ganha();
 })();

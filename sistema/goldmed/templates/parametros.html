@@ -265,6 +265,8 @@
         <h3>Pedido mínimo (R$)</h3>
         <table class="tab"><tr><th>MG</th><th>SP/RJ/ES/DF</th><th>Demais</th></tr>
         <tr>{% for r in ["MG","SE","Outras"] %}<td><input class="mini" type="number" step="any" data-path="venda.pedido_minimo.{{ r }}" data-tipo="num" value="{{ P.venda.pedido_minimo[r] }}"></td>{% endfor %}</tr></table>
+        <h3>Frete CIF para distribuidor (R$) {{ m.info("Revenda Atacadista (Distribuidor): a proposta sai com frete CIF (por conta da GoldMed) só quando o valor da mercadoria, sem a CBS, passa deste valor. Até ele, o frete é FOB (por conta do cliente). Os demais tipos de cliente seguem o pedido mínimo da UF.") }}</h3>
+        <input class="mini" type="number" step="any" data-path="venda.cif_distribuidor" data-tipo="num" value="{{ P.venda.cif_distribuidor or 5000 }}">
       </div>
     </div>
   </article>

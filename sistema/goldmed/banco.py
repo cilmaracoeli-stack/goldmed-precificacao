@@ -68,9 +68,18 @@ def salvar_proposta(dados, autor):
 def listar_propostas(limite=200, q=""):
     q = f"%{(q or '').strip()}%"
     with _con() as c:
-        rs = c.execute("SELECT id, numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em, pedido_fluxis FROM propostas "
-                       "WHERE numero LIKE ? OR cliente LIKE ? OR IFNULL(pedido_fluxis,'') LIKE ? ORDER BY id DESC LIMIT ?", (q, q, q, limite)).fetchall()
-    return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em", "pedido_fluxis"), r)) for r in rs]
+        rs = c.execute("SELECT id, numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em, pedido_fluxis, "
+                       "IFNULL(json_extract(dados, '$.vendedor_nome'), '') FROM propostas "
+                       "WHERE numero LIKE ? OR cliente LIKE ? OR IFNULL(pedido_fluxis,'') LIKE ? OR IFNULL(json_extract(dados, '$.vendedor_nome'), '') LIKE ? "
+                       "ORDER BY id DESC LIMIT ?", (q, q, q, q, limite)).fetchall()
+    return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em", "pedido_fluxis", "vendedor_nome"), r)) for r in rs]
+
+
+def vendedores_propostas():
+    """Nomes de vendedores já usados em propostas (sugestões do campo)."""
+    with _con() as c:
+        rs = c.execute("SELECT DISTINCT json_extract(dados, '$.vendedor_nome') FROM propostas WHERE IFNULL(json_extract(dados, '$.vendedor_nome'), '') <> ''").fetchall()
+    return sorted(r[0] for r in rs)
 
 
 def proposta_do_pedido(pedido):

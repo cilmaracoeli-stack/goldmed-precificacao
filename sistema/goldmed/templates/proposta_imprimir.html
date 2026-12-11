@@ -89,7 +89,9 @@ CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% 
     {% if c.pagamento %}<div><b>Condições de pagamento:</b> {{ c.pagamento }}</div>{% endif %}
     {% if c.entrega %}<div><b>Prazo de entrega:</b> {{ c.entrega }}</div>{% endif %}
     {% if c.validade %}<div><b>Validade da proposta:</b> {{ c.validade }}{% if validade_ate %} (até {{ validade_ate.split("-")|reverse|join("/") }}){% endif %}</div>{% endif %}
-    {% if r.pedido_minimo %}<div><b>Pedido mínimo com frete incluso:</b> R$ {{ brl(r.pedido_minimo) }}</div>{% endif %}
+    {% if r.frete and r.frete.distribuidor %}<div><b>Frete:</b> {{ r.frete.texto }}</div>
+    {% elif r.pedido_minimo %}<div><b>Pedido mínimo com frete incluso:</b> R$ {{ brl(r.pedido_minimo) }}</div>{% endif %}
+    {% if d.vendedor_nome %}<div><b>Vendedor responsável:</b> {{ d.vendedor_nome }}</div>{% endif %}
     {% if c.observacoes %}<div class="obs"><b>Observações:</b> {{ c.observacoes }}</div>{% endif %}
     <div><b>Dados bancários:</b> {{ empresa.banco }}{% if empresa.pix %} · Chave PIX: {{ empresa.pix }}{% endif %}</div>
   </div>
