@@ -27,7 +27,7 @@ UFS = [
 PADROES = {
     "versao": {"nome": "Lucro Real com CBS 2027", "vigencia": "2027-01-01"},
     "federais": {
-        "cbs": 0.1135,              # em uso no painel; Senado fixou referência 10,5% (CBS 10,4% + IBS 0,1%) em 09/12/2026
+        "cbs": 0.104,               # validada em 11/12/2026: referência do Senado (PRS 76/2026: 10,5% = CBS 10,4% + IBS 0,1%)
         "cbs_referencia_senado": 0.104,
         "ibs_teste": 0.001,
         "ibs_no_preco": False,      # Q9: IBS de teste não destacado nem debitado

@@ -1,7 +1,7 @@
 """Textos de ajuda das telas (as telas devem se explicar sozinhas)."""
 
 CAMPOS = {
-    "federais.cbs": "Percentual da CBS cobrado por fora do preço, na nota de venda. Ex.: preço sem CBS R$ 100 × 11,35% = R$ 11,35 de CBS, e o cliente paga R$ 111,35. Só mude depois de confirmar com o contador.",
+    "federais.cbs": "Percentual da CBS cobrado por fora do preço, na nota de venda. Ex.: preço sem CBS R$ 100 × 10,40% = R$ 10,40 de CBS, e o cliente paga R$ 110,40. Valor validado em 11/12/2026 (referência do Senado).",
     "federais.cbs_referencia_senado": "Apenas informativo: a alíquota de referência publicada pelo Senado. Não entra no cálculo. Serve para comparar com a alíquota em uso.",
     "federais.ibs_teste": "IBS de teste de 2027 (0,1%). Só entra no preço se a opção ao lado, 'IBS entra no preço', estiver marcada.",
     "federais.ibs_no_preco": "Marque apenas se a contabilidade orientar a destacar e cobrar o IBS de teste na nota. Hoje fica desmarcado.",
@@ -71,7 +71,7 @@ COLUNAS = {
     "exonerado": "Venda em MG com ICMS dispensado. Mostra o ICMS desonerado na nota.",
     "redutor_gov": "Aplica o redutor de compras governamentais na CBS.",
     "anexo_xii_zero": "Aplica a alíquota zero dos arts. 144 a 146 da LC 214: itens dos anexos marcados como 'zero p/ órgão público e CEBAS' saem com CBS zero para este destinatário.",
-    "anexo_reducao": "Redução da alíquota da CBS em qualquer venda. 60% faz 11,35% virar 4,54%. 100% = alíquota zero.",
+    "anexo_reducao": "Redução da alíquota da CBS em qualquer venda. 60% faz 10,40% virar 4,16%. 100% = alíquota zero.",
     "anexo_zero": "Marcado: o item fica com CBS zero quando o destinatário é órgão público (adm. direta, autarquia, fundação) ou entidade de saúde com CEBAS que atende o SUS.",
     "base_dupla": "O estado calcula o DIFAL com base dupla (ICMS por dentro duas vezes).",
 }

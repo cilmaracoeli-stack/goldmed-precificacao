@@ -15,13 +15,13 @@ def test_custo_importado_regra_padrao():
 def test_custo_nacional_tira_credito_icms_e_nao_soma_cbs():
     c = motor.custo_compra(P(), {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12, "ipi": 5})
     assert c["custo"] == pytest.approx(100 + 5 - 12)
-    assert c["credito_cbs"] == pytest.approx(100 * 0.1135)
+    assert c["credito_cbs"] == pytest.approx(100 * 0.104)
 
 
 def test_importado_mg_usa_icms_efetivo_14_e_cbs_anexo_iv():
     d = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"},
                      {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
-    cbs = 0.1135 * 0.4
+    cbs = 0.104 * 0.4
     soma = 0.14 * (1 + cbs) + 0.022 + 0.05 + 0.06 + 2 * 0.015 + 0.005 + 0.26
     assert d["cbs_pct"] == pytest.approx(cbs)
     assert d["preco_sem_cbs"] == pytest.approx(99.06 / (1 - soma))
@@ -44,17 +44,17 @@ def test_orgao_publico_anexo_iv_zero_e_redutor_fora_do_anexo():
     assert zero["cbs_pct"] == 0
     geral = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "geral"},
                          {"uf": "MG", "perfil": "orgao", "cliente": "licitacao", "capag": "A"})
-    assert geral["cbs_pct"] == pytest.approx(0.1135 * (1 - 0.397))
+    assert geral["cbs_pct"] == pytest.approx(0.104 * (1 - 0.397))
 
 
 def test_cebas_sem_redutor_fora_do_anexo():
     d = motor.compor(P(), {"canal": "importado", "fob_usd": 10}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"})
-    assert d["cbs_pct"] == pytest.approx(0.1135)
+    assert d["cbs_pct"] == pytest.approx(0.104)
 
 
 def test_credito_cbs_nacional_abate_recolhimento():
     d = motor.compor(P(), {"canal": "nacional", "nf_valor": 100}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
-    assert d["cbs_a_recolher"] == pytest.approx(d["cbs_rs"] - 11.35)
+    assert d["cbs_a_recolher"] == pytest.approx(d["cbs_rs"] - 10.4)
 
 
 def test_exonerado_fora_de_mg_recusado():
@@ -71,7 +71,7 @@ def test_cebas_anexo_iv_zero_e_higiene_sem_zero():
     z = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"})
     assert z["cbs_pct"] == 0
     h = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_viii"}, {"uf": "MG", "perfil": "cebas", "cliente": "hospital"})
-    assert h["cbs_pct"] == pytest.approx(0.1135 * 0.4)
+    assert h["cbs_pct"] == pytest.approx(0.104 * 0.4)
 
 
 def test_versao_antiga_sem_anexos_e_completada():

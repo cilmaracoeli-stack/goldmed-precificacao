@@ -43,6 +43,8 @@ MIGRACOES = [
      "Acréscimo sobre a média do dólar corrigido de 22% para 10% (decisão da Cilmara, 10/12/2026)"),
     ("fator_composto", lambda d: d["compra"].update({"fator_modo": "soma", "fator_cambio_logistica": 0.22, "fator_cbs": 0.104, "fator_operacional": 0.20}),
      "Fator de importação passa a ser composto: 22% câmbio/logística + 10,40% CBS + 20% custos operacionais (decisão da Cilmara, 10/12/2026)"),
+    ("cbs_10_40", lambda d: d["federais"].__setitem__("cbs", 0.104),
+     "Alíquota da CBS 2027 passa a 10,40%, referência do Senado (validada pela Cilmara, 11/12/2026)"),
     ("fornecedores_cnpj", lambda d: fornecedores.vincular_frete(d),
      "Tabela de frete de compra vinculada à razão social e ao CNPJ de cada fornecedor (pedido da Cilmara, 10/12/2026)"),
 ]
@@ -58,6 +60,9 @@ def _migrar(v):
     for i, f, n in novas:
         if i == "fornecedores_cnpj" and all(x.get("chave") for x in dados.get("compra", {}).get("fornecedores_frete", [])):
             feitas.append(i)  # tabela já ligada aos CNPJs
+            continue
+        if i == "cbs_10_40" and abs(dados.get("federais", {}).get("cbs", 0.104) - 0.1135) > 1e-9:
+            feitas.append(i)  # alíquota já diferente de 11,35%: mantém o que foi salvo
             continue
         if i == "cambio_acrescimo_10" and dados.get("compra", {}).get("cambio_acrescimo", 0.10) != 0.22:
             feitas.append(i)  # valor já diferente de 22%: nada a corrigir
@@ -104,7 +109,7 @@ ROTULOS_VALIDAR = {
 }
 VALIDADAS = [
     "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
-    "Alíquota da CBS 2027 (11,35% em uso × 10,4% do Senado)",
+    "Alíquota da CBS 2027: 10,40% (referência do Senado)",
     "CBS na base do ICMS e do DIFAL",
     "Redutor de compras governamentais 2027",
     "MVA padrão de 65,83% (MVA por NCM)",

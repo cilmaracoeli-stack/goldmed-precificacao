@@ -64,3 +64,14 @@ def test_importa_fluxis_so_pj_de_compra(tmp_path, monkeypatch):
     assert r["novos"] == 1 and any(f["cnpj"] == "11.222.333/0001-81" for f in r["lista"])
     assert not any("Fulano" in f["razao_social"] or f["cnpj"] == "06.065.466/0001-51" for f in r["lista"])
     assert c.post("/api/fornecedores", json={"cnpj": "11.222.333/0001-80", "razao_social": "X LTDA"}).status_code == 400
+
+
+def test_migracao_cbs_11_35_para_10_40(tmp_path, monkeypatch):
+    from goldmed import banco
+    from goldmed.padroes import padroes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "c.db"))
+    antigo = padroes(); antigo["federais"]["cbs"] = 0.1135
+    banco.salvar(antigo, "Cilmara", "versão anterior")
+    from goldmed.app import app
+    v = TestClient(app).get("/api/parametros").json()
+    assert v["dados"]["federais"]["cbs"] == 0.104
