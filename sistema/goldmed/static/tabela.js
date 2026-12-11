@@ -57,7 +57,7 @@
     if (c) {
       h += `<div class="tp-cli"><h3>${esc(c.razao_social)} <small>${esc(c.cnpj_fmt)} · ${esc(c.cidade || "")} ${esc(c.uf || "")}</small></h3><p class="chips">
         ${c.redutor_gov ? '<span class="chip ok">Órgão público · redutor de compras governamentais na CBS</span>' : c.orgao_publico === "conferir" ? '<span class="chip alerta-chip">Órgão público? conferir natureza jurídica</span>' : ""}
-        ${c.cebas ? '<span class="chip ok">CEBAS · CBS zero nos anexos</span>' : c.cebas_provavel ? '<span class="chip alerta-chip">Possível CEBAS · conferir</span>' : ""}
+        ${c.cebas ? `<span class="chip ok" title="${esc(c.cebas_situacao || "")}">CEBAS vigente · CBS zero nos anexos</span>` : c.cebas_provavel && !c.cebas_conferido ? '<span class="chip alerta-chip">Possível CEBAS · conferir</span>' : c.cebas_conferido && c.cebas_situacao ? `<span class="chip" title="${esc(c.cebas_situacao)}">Sem CEBAS vigente</span>` : ""}
         ${c.isento_icms ? '<span class="chip">ICMS exonerado (MG)</span>' : ""}
         <span class="chip">${c.contribuinte ? "Contribuinte do ICMS" : "Não contribuinte (consumidor final)"}</span>
         <span class="chip${c.simples === "nao_verificado" || c.simples === "provavel" ? " alerta-chip" : ""}">${{ mei: "MEI (Simples)", sim: "Simples Nacional", nao: "Regime normal", provavel: "Simples provável · conferir", nao_verificado: "Regime não conferido" }[c.simples] || ""}</span>

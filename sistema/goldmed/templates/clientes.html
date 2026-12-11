@@ -27,7 +27,8 @@
   <button class="card est" data-f="compraram">{{ est.compraram_2026 }}<span>compraram em 2026</span></button>
   <button class="card est" data-f="orgao">{{ est.orgao_provavel }}<span>órgãos públicos prováveis</span></button>
   <button class="card est" data-f="conferir">{{ est.orgao_conferir }}<span>órgão? conferir natureza</span></button>
-  <button class="card est" data-f="cebas">{{ est.cebas_provavel + est.cebas }}<span>possíveis CEBAS</span></button>
+  <button class="card est" data-f="cebas_ok">{{ est.cebas }}<span>CEBAS vigente (lista SISCEBAS)</span></button>
+  <button class="card est" data-f="cebas">{{ est.cebas_provavel }}<span>possíveis CEBAS a conferir</span></button>
   <button class="card est" data-f="isento">{{ est.isento }}<span>órgãos estaduais MG · ICMS isento</span></button>
   <button class="card est" data-f="simples">{{ est.simples + est.simples_provavel }}<span>Simples / MEI</span></button>
   <button class="card est" data-f="sem_tipo">{{ est.a_classificar }}<span>sem tipo de cliente</span></button>
@@ -39,6 +40,10 @@
     <p class="exp" id="filtroAtivo"></p>
     <ul id="listaCli"></ul>
     <p class="exp" id="totCli"></p>
+    <details class="novo-sku" id="listaCebas"><summary>Importar lista do CEBAS-Saúde (SISCEBAS)</summary>
+      <p class="exp">Arquivo "Lista Entidade Situação Atual" do SISCEBAS (Excel). O sistema cruza pelo CNPJ (e pela raiz do CNPJ, para filiais): quem tem CEBAS "SIM" fica marcado com CBS zero nos anexos; quem está na lista sem certificado vigente fica conferido, sem CEBAS. Para atualizar, importe a lista nova ou troque o arquivo dados/lista_cebas.xls do servidor.</p>
+      <label class="sec botao-arquivo">Importar lista do SISCEBAS<input type="file" id="arqCebas" accept=".xls,.xlsx,.csv"></label>
+    </details>
     <details class="novo-sku" id="sefMg"><summary>Importar relação de órgãos do Estado de MG (SEF/MG)</summary>
       <p class="exp">Isenção do ICMS para órgãos da administração estadual direta, autarquias e fundações públicas estaduais (Item 114, Parte 1, Anexo X do RICMS/MG). Baixe a relação oficial de CNPJs no <a href="{{ links.sef }}" target="_blank" rel="noopener">site da SEF/MG ↗</a> (Excel ou CSV) e importe aqui: os clientes de MG que estiverem na relação recebem a isenção, o redutor e o tipo Licitação. Empresas públicas e de economia mista ficam para conferir.</p>
       <label class="sec botao-arquivo">Importar relação da SEF/MG<input type="file" id="arqSef" accept=".xlsx,.xls,.csv,.txt,.html"></label>

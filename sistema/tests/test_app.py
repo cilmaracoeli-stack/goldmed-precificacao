@@ -215,3 +215,20 @@ def test_consulta_publica_cnpj_interpreta_natureza_e_simples():
     s = clientes.interpretar_consulta({"codigo_natureza_juridica": 2011, "opcao_pelo_simples": None})
     assert s["orgao_publico"] == "conferir" and "simples" not in s
     assert clientes.interpretar_consulta({"codigo_natureza_juridica": 2062, "opcao_pelo_simples": True})["simples"] == "sim"
+
+
+def test_lista_cebas_siscebas_troca_provavel_pela_situacao(tmp_path, monkeypatch):
+    c = _base_clientes(tmp_path, monkeypatch)
+    from goldmed import clientes
+    monkeypatch.setattr(clientes, "LISTA_CEBAS_LOCAL", str(tmp_path / "nao_tem.xls"))
+    c.get("/clientes")
+    csv = ("CNPJ REQUERENTE;NOME;UF;CEBAS;SITUAÇÃO ATUAL;DATA FINAL DA VIGÊNCIA;NÚMERO DA PORTARIA;DATA ATUALIZAÇÃO\n"
+           "11.222.333/0001-81;CLINICA;SP;NÃO;PUBLICADO INDEFERIDO;-;-;10/12/2026\n"
+           "11.222.333/0001-81;CLINICA;SP;SIM;PUBLICADO DEFERIDO - VIGENTE;31/12/2027;123;10/12/2026\n")
+    assert c.post("/api/clientes/lista-cebas", content=csv.encode()).status_code == 400  # sem nome
+    r = c.post("/api/clientes/lista-cebas", content=csv.encode(), headers={"x-autor": "Cilmara"}).json()
+    assert r["com_cebas"] == 1
+    cl = c.get("/api/clientes/11222333000181").json()
+    assert cl["cebas"] and cl["cebas_conferido"] and "2027" in cl["cebas_situacao"]
+    t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()
+    assert not any("CEBAS" in a for a in t["contexto"]["avisos"])

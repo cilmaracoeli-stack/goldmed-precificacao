@@ -32,11 +32,24 @@ NAT_REDUTOR = {"1015", "1023", "1031", "1040", "1058", "1066", "1074", "1082", "
 NAT_CONFERIR = {"1228", "1252", "1260", "1279", "2011", "2038"}  # consórcio/fundação pública de direito privado, empresa pública, economia mista
 
 
+LISTA_CEBAS_LOCAL = os.environ.get("GOLDMED_CEBAS", os.path.join(PASTA, "lista_cebas.xls"))
+
+
 def semear():
     n = 0
     if os.path.exists(BASE_LOCAL):
         with open(BASE_LOCAL, encoding="utf-8") as f:
             n = banco.gravar_clientes(json.load(f), "carga da listagem de entidades do Fluxis")
+    # lista oficial do CEBAS-Saúde colocada na pasta dados/: aplica uma vez por versão do arquivo
+    if os.path.exists(LISTA_CEBAS_LOCAL):
+        marca = LISTA_CEBAS_LOCAL + ".aplicado"
+        mt = str(os.path.getmtime(LISTA_CEBAS_LOCAL))
+        ja = open(marca).read().strip() if os.path.exists(marca) else ""
+        if ja != f"{banco.CAMINHO}|{mt}":
+            with open(LISTA_CEBAS_LOCAL, "rb") as f:
+                aplicar_lista_cebas(f.read(), "sistema (lista CEBAS da pasta dados)")
+            with open(marca, "w") as f:
+                f.write(f"{banco.CAMINHO}|{mt}")
     return n
 
 
@@ -67,7 +80,7 @@ def listar(q="", limite=50):
 
 def resumo(c):
     return {k: c.get(k) for k in ("cnpj", "razao_social", "fantasia", "uf", "cidade", "tipo_cliente", "orgao_publico", "redutor_gov",
-                                  "cebas", "cebas_provavel", "simples", "simples_confirmado", "contribuinte", "isento_icms", "orgao_estadual_mg", "compras_2026")} | {"cnpj_fmt": formata_cnpj(c["cnpj"])}
+                                  "cebas", "cebas_provavel", "cebas_conferido", "cebas_situacao", "simples", "simples_confirmado", "contribuinte", "isento_icms", "orgao_estadual_mg", "compras_2026")} | {"cnpj_fmt": formata_cnpj(c["cnpj"])}
 
 
 def obter(cnpj):
@@ -85,7 +98,7 @@ def estatisticas():
         "orgao_provavel": sum(1 for c in cs if c.get("orgao_publico") == "provavel"),
         "orgao_conferir": sum(1 for c in cs if c.get("orgao_publico") == "conferir"),
         "redutor": sum(1 for c in cs if c.get("redutor_gov")),
-        "cebas_provavel": sum(1 for c in cs if c.get("cebas_provavel") and not c.get("cebas")),
+        "cebas_provavel": sum(1 for c in cs if c.get("cebas_provavel") and not c.get("cebas") and not c.get("cebas_conferido")),
         "cebas": sum(1 for c in cs if c.get("cebas")),
         "simples": sum(1 for c in cs if c.get("simples") in ("mei", "sim")),
         "isento": sum(1 for c in cs if c.get("isento_icms")),
@@ -292,3 +305,69 @@ def aplicar_relacao_sef(conteudo, autor):
             marcados += 1
         banco.salvar_cliente(novo, autor.strip(), "relação de órgãos e entidades da SEF/MG importada")
     return {"cnpjs_na_relacao": len(por_cnpj), "marcados": marcados, "empresas_conferir": conferir}
+
+
+def ler_lista_cebas(conteudo):
+    """Lista de entidades do CEBAS-Saúde (SISCEBAS, 'Lista Entidade Situação Atual'): {cnpj: {...}}."""
+    linhas = []
+    try:
+        import xlrd
+        wb = xlrd.open_workbook(file_contents=conteudo, ignore_workbook_corruption=True)
+        sh = wb.sheets()[0]
+        linhas = [[str(x).strip() for x in sh.row_values(i)] for i in range(sh.nrows)]
+    except Exception:
+        try:
+            import io
+            import openpyxl
+            ws = openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True).worksheets[0]
+            linhas = [[str(x).strip() if x is not None else "" for x in r] for r in ws.iter_rows(values_only=True)]
+        except Exception:
+            import csv
+            texto = conteudo.decode("utf-8-sig", errors="ignore")
+            linhas = list(csv.reader(texto.splitlines(), delimiter=";" if texto.count(";") > texto.count(",") else ","))
+    cab = None
+    out = {}
+    for l in linhas:
+        u = [x.upper() for x in l]
+        if cab is None:
+            if any("CNPJ" in x for x in u) and "CEBAS" in u:
+                cab = {x: i for i, x in enumerate(u)}
+            continue
+        g = lambda k: l[cab[k]] if k in cab and cab[k] < len(l) else ""
+        d = so_digitos(g("CNPJ REQUERENTE") or next((l[i] for x, i in cab.items() if "CNPJ" in x), ""))
+        if len(d) != 14:
+            continue
+        reg = {"cnpj": d, "nome": g("NOME"), "cebas": g("CEBAS").upper() == "SIM", "situacao": g("SITUAÇÃO ATUAL"), "vigencia_fim": g("DATA FINAL DA VIGÊNCIA"),
+               "portaria": g("NÚMERO DA PORTARIA").replace(".0", ""), "modalidade": g("CONDIÇÃO DE BENEFICÊNCIA"), "atualizado": g("DATA ATUALIZAÇÃO")}
+        # uma entidade pode ter vários protocolos: vale o que dá CEBAS vigente; senão, o mais recente da lista
+        if d not in out or (reg["cebas"] and not out[d]["cebas"]):
+            out[d] = reg
+    return out
+
+
+def aplicar_lista_cebas(conteudo, autor):
+    """Troca o 'provável' pela situação real do CEBAS-Saúde nos clientes da base."""
+    if not (autor or "").strip():
+        raise ValueError("Escreva seu nome: o histórico do cliente mostra quem alterou.")
+    lista = ler_lista_cebas(conteudo)
+    if not lista:
+        raise ValueError("Não encontrei a lista. Use o arquivo 'Lista Entidade Situação Atual' do SISCEBAS (colunas CNPJ REQUERENTE e CEBAS).")
+    raiz = {}
+    for d, r in lista.items():
+        if d[:8] not in raiz or (r["cebas"] and not raiz[d[:8]]["cebas"]):
+            raiz[d[:8]] = r
+    com, sem, nao_listados = 0, 0, 0
+    for c in banco.listar_clientes():
+        r = lista.get(c["cnpj"]) or raiz.get(c["cnpj"][:8])
+        if not r:
+            if c.get("cebas_provavel") and not c.get("cebas"):
+                nao_listados += 1
+            continue
+        txt = f"{r['situacao']}" + (f" · vigência até {r['vigencia_fim']}" if r["vigencia_fim"] and r["vigencia_fim"] != "-" else "") + (f" · portaria {r['portaria']}" if r["portaria"] not in ("", "-") else "")
+        novo = {**c, "cebas": r["cebas"], "cebas_conferido": True, "cebas_provavel": r["cebas"] or c.get("cebas_provavel", False),
+                "cebas_situacao": txt, "cebas_fonte": f"lista SISCEBAS (situação atual em {r['atualizado'] or 'data não informada'})"}
+        com += 1 if r["cebas"] else 0
+        sem += 0 if r["cebas"] else 1
+        if novo != c:
+            banco.salvar_cliente(novo, autor.strip(), "CEBAS: " + ("certificado vigente" if r["cebas"] else "sem certificado vigente") + " (lista SISCEBAS)")
+    return {"entidades_na_lista": len(lista), "com_cebas": com, "sem_cebas_vigente": sem, "provaveis_fora_da_lista": nao_listados}

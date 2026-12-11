@@ -2,7 +2,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const R = (v) => "R$ " + (v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const NOME_F = { "": "", isento: "órgãos estaduais de MG com ICMS isento", compraram: "compraram em 2026", orgao: "órgãos públicos prováveis", conferir: "órgão público a conferir", cebas: "possíveis CEBAS", simples: "Simples / MEI", sem_tipo: "sem tipo de cliente" };
+  const NOME_F = { cebas_ok: "CEBAS vigente (lista SISCEBAS)", "": "", isento: "órgãos estaduais de MG com ICMS isento", compraram: "compraram em 2026", orgao: "órgãos públicos prováveis", conferir: "órgão público a conferir", cebas: "possíveis CEBAS a conferir", simples: "Simples / MEI", sem_tipo: "sem tipo de cliente" };
   const SIMPLES = { mei: "MEI (Simples)", sim: "Simples Nacional", nao: "Regime normal (Real ou Presumido)", provavel: "Simples provável (conferir)", nao_verificado: "Não conferido" };
   let filtro = "", atual = null;
   function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); el._t = setTimeout(() => (el.className = "msg oculto"), 8000); }
@@ -11,7 +11,7 @@
   async function lista() {
     const r = await fetch(`/api/clientes?limite=200&filtro=${filtro}&q=${encodeURIComponent($("#busca").value)}`); const d = await r.json();
     $("#listaCli").innerHTML = d.itens.map((c) => `<li class="sku${atual && atual.cnpj === c.cnpj ? " on" : ""}" data-c="${c.cnpj}"><b>${esc(c.razao_social)}</b><br><small>${esc(c.cnpj_fmt)} · ${esc(c.cidade || "")} ${esc(c.uf || "")} · ${esc(tipoNome(c.tipo_cliente))}</small>
-      ${c.redutor_gov ? '<span class="chip ok">redutor gov.</span>' : c.orgao_publico === "conferir" ? '<span class="chip alerta-chip">órgão?</span>' : ""}${c.cebas ? '<span class="chip ok">CEBAS</span>' : c.cebas_provavel ? '<span class="chip alerta-chip">CEBAS?</span>' : ""}${c.simples === "mei" || c.simples === "sim" ? '<span class="chip">Simples</span>' : ""}${c.compras_2026 ? `<span class="chip">2026: ${R(c.compras_2026)}</span>` : ""}</li>`).join("") || "<li>Nenhum cliente encontrado.</li>";
+      ${c.redutor_gov ? '<span class="chip ok">redutor gov.</span>' : c.orgao_publico === "conferir" ? '<span class="chip alerta-chip">órgão?</span>' : ""}${c.cebas ? '<span class="chip ok">CEBAS</span>' : c.cebas_provavel && !c.cebas_conferido ? '<span class="chip alerta-chip">CEBAS?</span>' : ""}${c.simples === "mei" || c.simples === "sim" ? '<span class="chip">Simples</span>' : ""}${c.compras_2026 ? `<span class="chip">2026: ${R(c.compras_2026)}</span>` : ""}</li>`).join("") || "<li>Nenhum cliente encontrado.</li>";
     $("#totCli").textContent = `${Math.min(200, d.total)} de ${d.total} na lista (ordem: quem mais comprou em 2026)`;
     $("#filtroAtivo").innerHTML = filtro ? `Filtro: <b>${NOME_F[filtro]}</b> · <a href="#" id="tiraFiltro">mostrar todos</a>` : "";
     const t = $("#tiraFiltro"); if (t) t.addEventListener("click", (e) => { e.preventDefault(); filtro = ""; lista(); });
@@ -50,7 +50,7 @@
           ${ck("fRedutor", c.redutor_gov, "<b>Órgão público: aplicar redutor de compras governamentais na CBS</b>", "Administração direta, autarquia ou fundação pública. A CBS fica ajustada ao percentual do redutor, inclusive nos produtos dos anexos (e zero no Anexo IV e medicamentos, pela regra de órgão público).")}
           ${ck("fOrgaoOk", c.orgao_conferido, "Situação de órgão público conferida (natureza jurídica)")}
           ${ck("fCebas", c.cebas, "<b>Entidade CEBAS (saúde): CBS zero nos anexos</b>", "Marque só depois de conferir o certificado válido no SISCEBAS. Não muda os importados GoldMed (alíquota geral).")}
-          ${ck("fCebasOk", c.cebas_conferido, "CEBAS conferido no SISCEBAS", "Marque depois de consultar, tenha ou não certificado: tira o alerta da cotação.")}
+          ${ck("fCebasOk", c.cebas_conferido, "CEBAS conferido no SISCEBAS", c.cebas_situacao ? "Situação: " + esc(c.cebas_situacao) + (c.cebas_fonte ? " · " + esc(c.cebas_fonte) : "") : "Marque depois de consultar, tenha ou não certificado: tira o alerta da cotação.")}
           ${ck("fIsento", c.isento_icms, "<b>ICMS isento: órgão estadual de MG</b> (Item 114, Parte 1, Anexo X do RICMS/MG)", "Só administração estadual direta, autarquias e fundações públicas estaduais de MG (municípios não). A tabela mostra preço com ICMS, ICMS desonerado de 18%, preço sem ICMS, CBS e total." + (c.isento_origem ? " Origem: " + esc(c.isento_origem) + "." : ""))}
           ${ck("fIsentoOk", c.isento_conferido, "Isenção conferida na relação da SEF/MG")}
         </div>
@@ -89,6 +89,14 @@
     const r = await fetch("/api/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); const d = await r.json();
     if (!r.ok) { msg(d.erro, "erro"); return; }
     $("#novoCli").open = false; atual = d; desenhar(); lista(); msg(`CNPJ ${d.cnpj_fmt} cadastrado. Confira regime, órgão público e CEBAS com os botões acima.`, "ok");
+  });
+  $("#arqCebas").addEventListener("change", async (e) => {
+    const arq = e.target.files[0]; if (!arq) return;
+    const autor = $("#autor").value.trim(); if (!autor) { msg("Escreva seu nome no alto da tela antes de importar.", "erro"); e.target.value = ""; return; }
+    msg("Lendo a lista…", "ok");
+    const r = await fetch("/api/clientes/lista-cebas", { method: "POST", headers: { "x-autor": encodeURIComponent(autor) }, body: arq }); const d = await r.json(); e.target.value = "";
+    if (!r.ok) { msg(d.erro, "erro"); return; }
+    msg(`Lista CEBAS: ${d.entidades_na_lista} entidades · ${d.com_cebas} clientes com CEBAS vigente · ${d.sem_cebas_vigente} sem certificado vigente · ${d.provaveis_fora_da_lista} prováveis fora da lista. Recarregue a página para atualizar os números.`, "ok"); lista();
   });
   $("#arqSef").addEventListener("change", async (e) => {
     const arq = e.target.files[0]; if (!arq) return;

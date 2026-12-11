@@ -330,6 +330,17 @@ def _ctx_cli(P):
             "links": {"simples": clientes.LINK_SIMPLES, "cebas": clientes.LINK_CEBAS, "cnpj": clientes.LINK_CNPJ, "sef": clientes.LINK_SEF_MG}}
 
 
+@app.post("/api/clientes/lista-cebas")
+async def api_lista_cebas(request: Request):
+    _vigente()
+    bruto = await request.body()
+    try:
+        from urllib.parse import unquote
+        return clientes.aplicar_lista_cebas(bruto, unquote(request.headers.get("x-autor", "")))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
 @app.post("/api/clientes/relacao-sef")
 async def api_relacao_sef(request: Request):
     _vigente()
@@ -356,7 +367,8 @@ def api_clientes(q: str = "", filtro: str = "", limite: int = 50):
         "orgao": lambda c: c["orgao_publico"] in ("provavel", "sim"),
         "conferir": lambda c: c["orgao_publico"] == "conferir",
         "redutor": lambda c: c["redutor_gov"],
-        "cebas": lambda c: c["cebas_provavel"] or c["cebas"],
+        "cebas": lambda c: c["cebas_provavel"] and not c["cebas"] and not c.get("cebas_conferido"),
+        "cebas_ok": lambda c: c["cebas"],
         "simples": lambda c: c["simples"] in ("mei", "sim", "provavel"),
         "isento": lambda c: c["isento_icms"],
         "sem_tipo": lambda c: not c["tipo_cliente"],
