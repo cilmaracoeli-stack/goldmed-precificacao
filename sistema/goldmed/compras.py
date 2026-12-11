@@ -27,6 +27,7 @@ COLUNAS = {  # chave: palavras do cabeçalho que indicam a coluna
     "ipi": ("ipi",),
     "st": ("st", "icms st", "icms-st", "substituicao"),
     "cclass": ("cclass", "classtrib", "class trib", "cst ibs", "cst cbs", "cst ibs/cbs"),
+    "cst": ("cst", "cst icms", "sit trib", "situacao tributaria"),
 }
 ORDEM_SEM_CABECALHO = ["sku", "codigo_fornecedor", "descricao", "ncm", "un", "preco", "icms", "ipi", "cclass"]
 
@@ -39,7 +40,7 @@ def _norm(t):
 def _coluna(cab):
     c = _norm(cab).replace("%", "").strip()
     # ordem importa: "icms st" antes de "icms"; "cod goldmed" antes de "cod"
-    for k in ("cclass", "st", "ipi", "icms", "ncm", "sku", "descricao", "un", "preco", "codigo_fornecedor"):
+    for k in ("cclass", "cst", "st", "ipi", "icms", "ncm", "sku", "descricao", "un", "preco", "codigo_fornecedor"):
         for w in COLUNAS[k]:
             if k == "st" and not (c in ("st", "icms st", "icms-st", "valor st", "st r$") or "substitu" in c):
                 continue
@@ -227,6 +228,11 @@ def previa(P, fornecedor, itens):
             campos["codigo_fornecedor"] = d["codigo_fornecedor"]
         if ccl:
             campos["cclass_trib"] = ccl
+        cst = re.sub(r"\D", "", str(d.get("cst") or ""))
+        if len(cst) >= 2 and cst[-2:] in ("40", "41"):
+            campos["icms_isento"] = True
+            avisos.append(f"CST {cst}: compra isenta de ICMS (em geral Convênio ICMS 01/99, que vale em todo o país). "
+                          "O item passa a ser vendido sem ICMS, sem DIFAL e sem ST.")
         if enq and trib_validada:
             campos["enquadramento"] = enq
         if p is None:
@@ -246,7 +252,7 @@ def previa(P, fornecedor, itens):
         vazio = lambda v: v in (None, "", 0, 0.0)
         mud = [k for k in limpos if (p or {}).get(k) != limpos[k] and not (vazio((p or {}).get(k)) and vazio(limpos[k]))]
         if p is None:  # item novo: mostra só o que importa para o preço
-            mud = [k for k in ("nf_valor", "aliq_icms_compra", "ipi", "st", "ncm", "un", "enquadramento") if k in mud]
+            mud = [k for k in ("nf_valor", "aliq_icms_compra", "ipi", "st", "ncm", "un", "enquadramento", "icms_isento") if k in mud]
         conferir = bool(como and "confira" in como)
         if p is not None and preco and p.get("nf_valor"):
             r = preco / p["nf_valor"]

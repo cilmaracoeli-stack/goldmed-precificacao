@@ -549,3 +549,23 @@ def test_proposta_fornecedor_sem_fornecedor_usa_o_dos_skus(tmp_path, monkeypatch
     assert r.status_code == 400 and "Falta o FORNECEDOR" in r.json()["erro"]
     r = c.post("/api/compras/previa", json={"fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "itens": [{"sku": "1995", "preco": "20,10"}]}).json()
     assert r["linhas"][0]["conferir"] and any("outro fornecedor" in a for a in r["linhas"][0]["avisos"])
+
+
+def test_cst_40_na_compra_marca_isento_de_icms(tmp_path, monkeypatch):
+    """Cilmara 11/12: cânulas Blue Select 2031/2032 compradas com CST 140 (isentas) -> venda sem ICMS/DIFAL."""
+    import json
+    from goldmed import banco, skus, clientes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "f.db"))
+    base = [{"codigo": "2031", "descricao": "101/811/080- CANULA TRAQ.S/BL C/INNER 8,0MM BLUE SELECT", "canal": "nacional", "ncm": "90183929", "un": "pc",
+             "fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "nf_valor": 177.70, "aliq_icms_compra": 0.0, "enquadramento": "geral", "sem_custo": False}]
+    (tmp_path / "p.json").write_text(json.dumps(base), encoding="utf-8")
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "p.json"))
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "nao.json"))
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    pv = c.post("/api/compras/previa", json={"fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA",
+                                             "itens": [{"sku": "2031", "preco": "177,70", "cst": "140"}]}).json()
+    l = pv["linhas"][0]
+    assert any(m["campo"] == "icms_isento" and m["depois"] is True for m in l["mudancas"])
+    assert any("CST 140" in a for a in l["avisos"])

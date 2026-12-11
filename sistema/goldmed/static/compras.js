@@ -8,7 +8,7 @@
   let itens = [], prev = null;
   function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); if (tipo !== "erro") el._t = setTimeout(() => (el.className = "msg oculto"), 9000); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
   function marcaForn(falta) { $("#cForn").classList.toggle("campo-falta", falta); $("#cFornFalta").classList.toggle("oculto", !falta); }
-  const fmtV = (k, v) => v == null || v === "" ? "—" : ["nf_valor", "ipi", "st"].includes(k) ? R(v) : k === "aliq_icms_compra" ? Pc(v) : k === "enquadramento" ? (NOMES[v] || v) : esc(v);
+  const fmtV = (k, v) => v == null || v === "" ? "—" : ["nf_valor", "ipi", "st"].includes(k) ? R(v) : k === "aliq_icms_compra" ? Pc(v) : k === "enquadramento" ? (NOMES[v] || v) : v === true ? "sim" : v === false ? "não" : esc(v);
 
   async function ler(corpo) {
     const r = await fetch("/api/compras/ler", { method: "POST", body: corpo }); const d = await r.json();
