@@ -140,7 +140,7 @@ def tela_inicio(request: Request):
     return tpl.TemplateResponse(request, "inicio.html", {
         "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cambios": motor.cambios(P), "fator": motor.fator_importacao(P), "cenarios": cenarios, "historico": hist,
         "pendencias": [(k, ROTULOS_VALIDAR[k]) for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR], "validadas": VALIDADAS,
-        "n_versoes": len(banco.historico(1000)),
+        "n_versoes": len(banco.historico(1000)), "alerta_cebas": clientes.alerta_lista_cebas(),
     })
 
 
@@ -355,7 +355,7 @@ async def api_relacao_sef(request: Request):
 @app.get("/clientes", response_class=HTMLResponse)
 def tela_clientes(request: Request):
     v = _vigente()
-    return tpl.TemplateResponse(request, "clientes.html", {"pagina": "clientes", "v": v, "P": v["dados"], "est": clientes.estatisticas(),
+    return tpl.TemplateResponse(request, "clientes.html", {"pagina": "clientes", "v": v, "P": v["dados"], "est": clientes.estatisticas(), "alerta_cebas": clientes.alerta_lista_cebas(),
                                                           "textos": ajuda.CAMPOS, "validar": set(), **_ctx_cli(v["dados"])})
 
 

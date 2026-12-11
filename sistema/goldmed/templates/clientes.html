@@ -11,6 +11,7 @@
   <div class="ferr"><input id="autor" placeholder="Seu nome (obrigatório para salvar)"></div>
 </div>
 <div id="msg" class="msg oculto" role="status"></div>
+{% for a in alerta_cebas.alertas %}<div class="alerta"><span><b>Atualizar lista CEBAS:</b> {{ a }}</span><a class="sec botao" href="{{ links.cebas }}" target="_blank" rel="noopener">Abrir SISCEBAS ↗</a></div>{% endfor %}
 <details class="guia" id="guia" open>
   <summary>Como usar esta tela</summary>
   <ol>
@@ -41,6 +42,7 @@
     <ul id="listaCli"></ul>
     <p class="exp" id="totCli"></p>
     <details class="novo-sku" id="listaCebas"><summary>Importar lista do CEBAS-Saúde (SISCEBAS)</summary>
+      <p class="exp">{% if alerta_cebas.ultima %}Última importação: <b>{{ alerta_cebas.ultima.em[:10].split('-')|reverse|join('/') }}</b> por {{ alerta_cebas.ultima.autor }} (lista de {{ alerta_cebas.ultima.resumo.data_da_lista }}). {% endif %}A consulta pública do SISCEBAS é gerada na hora e as decisões saem no Diário Oficial ao longo do mês; a maior parte das vigências vence em 31/12. <b>Atualize todo mês</b>: o sistema avisa aqui e no card Tarefas da tela inicial depois de 30 dias e quando o CEBAS de algum cliente estiver a 60 dias de vencer.</p>
       <p class="exp">Arquivo "Lista Entidade Situação Atual" do SISCEBAS (Excel). O sistema cruza pelo CNPJ (e pela raiz do CNPJ, para filiais): quem tem CEBAS "SIM" fica marcado com CBS zero nos anexos; quem está na lista sem certificado vigente fica conferido, sem CEBAS. Para atualizar, importe a lista nova ou troque o arquivo dados/lista_cebas.xls do servidor.</p>
       <label class="sec botao-arquivo">Importar lista do SISCEBAS<input type="file" id="arqCebas" accept=".xls,.xlsx,.csv"></label>
     </details>

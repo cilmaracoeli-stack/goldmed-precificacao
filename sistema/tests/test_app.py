@@ -232,3 +232,21 @@ def test_lista_cebas_siscebas_troca_provavel_pela_situacao(tmp_path, monkeypatch
     assert cl["cebas"] and cl["cebas_conferido"] and "2027" in cl["cebas_situacao"]
     t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()
     assert not any("CEBAS" in a for a in t["contexto"]["avisos"])
+
+
+def test_alerta_atualizar_lista_cebas(tmp_path, monkeypatch):
+    from datetime import date, timedelta
+    c = _base_clientes(tmp_path, monkeypatch)
+    from goldmed import banco, clientes
+    monkeypatch.setattr(clientes, "LISTA_CEBAS_LOCAL", str(tmp_path / "nao_tem.xls"))
+    c.get("/clientes")
+    assert clientes.alerta_lista_cebas()["alertas"]  # nunca importada
+    venc = (date.today() + timedelta(days=20)).strftime("%d/%m/%Y")
+    csv = ("CNPJ REQUERENTE;NOME;CEBAS;SITUAÇÃO ATUAL;DATA FINAL DA VIGÊNCIA;DATA ATUALIZAÇÃO\n"
+           f"11.222.333/0001-81;CLINICA;SIM;PUBLICADO DEFERIDO - VIGENTE;{venc};10/12/2026\n")
+    c.post("/api/clientes/lista-cebas", content=csv.encode(), headers={"x-autor": "Cilmara"})
+    a = clientes.alerta_lista_cebas()
+    assert a["dias"] == 0 and a["vencendo"] == 1 and len(a["alertas"]) == 1
+    assert any("vence em" in x for x in c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()["contexto"]["avisos"])
+    assert clientes.alerta_lista_cebas(date.today() + timedelta(days=31))["alertas"][0].startswith("Lista do CEBAS-Saúde importada há 31 dias")
+    assert "CEBAS" in c.get("/inicio").text

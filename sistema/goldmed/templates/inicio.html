@@ -75,6 +75,7 @@
   <section class="card" data-card="tarefas" data-nome="Tarefas">
     <div class="card-cab"><h2>Tarefas {{ m.info("Marque a tarefa quando a contabilidade confirmar. Depois, ajuste o valor em Parâmetros, se precisar.") }}</h2><span class="sub">Validações pendentes com a contabilidade</span></div>
     <ul class="tarefas" id="tarefas">
+      {% for a in alerta_cebas.alertas %}<li class="tarefa-alerta">⚠ <a href="/clientes">{{ a }}</a></li>{% endfor %}
       {% for k, t in pendencias %}<li><label><input type="checkbox" data-tarefa="{{ k }}"> {{ t }}</label></li>{% endfor %}
     </ul>
     <details class="validadas"><summary>Validadas pela contabilidade ({{ validadas|length }})</summary>

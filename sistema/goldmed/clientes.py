@@ -201,6 +201,11 @@ def venda_do_cliente(c, P):
     # alertas de cotação (Cilmara 11/12): o vendedor confirma regime e CEBAS antes de fechar
     if not c.get("simples_confirmado"):
         avisos.append("Regime tributário (Simples Nacional) ainda não confirmado pelo vendedor: confira no site da Receita antes de enviar a cotação.")
+    dv = vencimento_cebas(c) if c.get("cebas") else None
+    if dv is not None and dv < 0:
+        avisos.append("CEBAS com vigência vencida pela última lista importada: confira a renovação no SISCEBAS antes de aplicar a CBS zero.")
+    elif dv is not None and dv <= CEBAS_DIAS_VENCIMENTO:
+        avisos.append(f"CEBAS vence em {dv} dias: confira a renovação no SISCEBAS.")
     if c.get("cebas_provavel") and not c.get("cebas") and not c.get("cebas_conferido"):
         avisos.append("Possível entidade CEBAS ainda não conferida: confira no SISCEBAS. Se tiver certificado válido, a CBS é zero nos produtos dos anexos.")
     if c.get("orgao_publico") in ("conferir", "provavel") and not c.get("orgao_conferido"):
@@ -370,4 +375,51 @@ def aplicar_lista_cebas(conteudo, autor):
         sem += 0 if r["cebas"] else 1
         if novo != c:
             banco.salvar_cliente(novo, autor.strip(), "CEBAS: " + ("certificado vigente" if r["cebas"] else "sem certificado vigente") + " (lista SISCEBAS)")
-    return {"entidades_na_lista": len(lista), "com_cebas": com, "sem_cebas_vigente": sem, "provaveis_fora_da_lista": nao_listados}
+    datas = sorted({r["atualizado"] for r in lista.values() if r.get("atualizado")})
+    res = {"entidades_na_lista": len(lista), "com_cebas": com, "sem_cebas_vigente": sem, "provaveis_fora_da_lista": nao_listados,
+           "data_da_lista": datas[-1] if datas else ""}
+    banco.registrar_importacao("cebas", autor.strip(), res)
+    return res
+
+
+# A consulta pública do SISCEBAS é gerada na hora (coluna DATA ATUALIZAÇÃO = dia da extração) e as decisões saem
+# no Diário Oficial ao longo do mês; as vigências vencem, em geral, em 31/12. Por isso: reimportar todo mês e
+# sempre que um certificado de cliente estiver para vencer.
+CEBAS_DIAS_ATUALIZAR = 30
+CEBAS_DIAS_VENCIMENTO = 60
+
+
+def _data_br(t):
+    try:
+        d, m, a = (int(x) for x in str(t).split("/")[:3])
+        return date(a, m, d)
+    except Exception:
+        return None
+
+
+def vencimento_cebas(c, hoje=None):
+    """Dias até o fim da vigência do CEBAS do cliente (negativo = vencido), pela situação importada."""
+    m = re.search(r"vigência até (\d{2}/\d{2}/\d{4})", c.get("cebas_situacao") or "")
+    d = _data_br(m.group(1)) if m else None
+    return (d - (hoje or date.today())).days if d else None
+
+
+def alerta_lista_cebas(hoje=None):
+    """Alerta para reimportar a lista do SISCEBAS: a cada 30 dias e quando algum CEBAS de cliente vence em até 60 dias."""
+    hoje = hoje or date.today()
+    ult = banco.ultima_importacao("cebas")
+    alertas = []
+    if not ult:
+        alertas.append("Lista do CEBAS-Saúde (SISCEBAS) ainda não importada.")
+        dias = None
+    else:
+        dias = (hoje - date.fromisoformat(ult["em"][:10])).days
+        if dias >= CEBAS_DIAS_ATUALIZAR:
+            alertas.append(f"Lista do CEBAS-Saúde importada há {dias} dias: baixe a lista nova no SISCEBAS e importe em Clientes e CNPJ (atualizar todo mês).")
+    venc = [c for c in banco.listar_clientes() if c.get("cebas") and (vencimento_cebas(c, hoje) is not None) and vencimento_cebas(c, hoje) <= CEBAS_DIAS_VENCIMENTO]
+    vencidos = [c for c in venc if vencimento_cebas(c, hoje) < 0]
+    if venc:
+        alertas.append(f"{len(venc)} cliente(s) com CEBAS vencendo em até {CEBAS_DIAS_VENCIMENTO} dias"
+                       + (f" ({len(vencidos)} já vencido(s) pela última lista)" if vencidos else "")
+                       + ": importe a lista atualizada do SISCEBAS para confirmar a renovação.")
+    return {"ultima": ult, "dias": dias, "alertas": alertas, "vencendo": len(venc), "vencidos": len(vencidos)}

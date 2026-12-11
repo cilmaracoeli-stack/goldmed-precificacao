@@ -258,3 +258,4 @@ a.botao.sec{border:1px solid var(--marinho);color:var(--marinho);background:#fff
 .tp-campos input:not([type=checkbox]),.tp-campos select{padding:7px 9px;border:1px solid var(--linha);border-radius:6px;font:inherit;font-size:13px;background:#fff}
 .alerta-cot{margin:10px 0 0;padding:8px 12px;background:#FFF4D6;border:1px solid #F0D58A;border-left:4px solid #E0A800;border-radius:6px;font-size:13px}.alerta-cot ul{margin:4px 0 0 18px;padding:0}
 .cli-est .est{flex:1 1 95px;font-size:20px;padding:8px 10px}
+.tarefas li.tarefa-alerta{background:#FFF4D6;border-radius:6px;padding:6px 8px;color:#8A6100}.tarefas li.tarefa-alerta a{color:#8A6100}

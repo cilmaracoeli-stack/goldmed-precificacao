@@ -29,7 +29,21 @@ def _con():
         cnpj TEXT PRIMARY KEY, dados TEXT NOT NULL, fonte TEXT, atualizado_em TEXT)""")
     c.execute("""CREATE TABLE IF NOT EXISTS clientes_hist (
         id INTEGER PRIMARY KEY AUTOINCREMENT, cnpj TEXT, dados TEXT, autor TEXT, nota TEXT, criado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS importacoes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT, criado_em TEXT, autor TEXT, resumo TEXT)""")
     return c
+
+
+def registrar_importacao(tipo, autor, resumo):
+    with _con() as c:
+        c.execute("INSERT INTO importacoes (tipo, criado_em, autor, resumo) VALUES (?,?,?,?)",
+                  (tipo, datetime.now().isoformat(timespec="seconds"), autor, json.dumps(resumo, ensure_ascii=False)))
+
+
+def ultima_importacao(tipo):
+    with _con() as c:
+        r = c.execute("SELECT criado_em, autor, resumo FROM importacoes WHERE tipo=? ORDER BY id DESC LIMIT 1", (tipo,)).fetchone()
+    return {"em": r[0], "autor": r[1], "resumo": json.loads(r[2] or "{}")} if r else None
 
 
 def gravar_clientes(lista, fonte):
