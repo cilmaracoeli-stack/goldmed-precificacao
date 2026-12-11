@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import ajuda, banco, cambio, fornecedores, motor
+from . import ajuda, banco, cambio, fornecedores, motor, skus
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -79,6 +79,7 @@ SEMEADO = {"ok": False}
 def _vigente():
     if not SEMEADO["ok"] or banco.CAMINHO != SEMEADO.get("db"):
         fornecedores.semear()
+        skus.semear()
         SEMEADO.update(ok=True, db=banco.CAMINHO)
     v = banco.atual()
     if v is None:
@@ -105,6 +106,7 @@ CENARIOS = [
 ]
 
 ROTULOS_VALIDAR = {
+    "clientes": "Tipos de cliente, margens e CAPAG (validar com a Teresinha)",
     "federais.irpj_csll_no_preco": "IRPJ 1,2% e CSLL 1,0% no preço: sem previsão de lucro real em 2027, tirar dá competitividade, mas exige comprovar o prejuízo (validar com a Teresinha)",
 }
 VALIDADAS = [
@@ -209,9 +211,61 @@ async def api_fornecedores_importar(request: Request):
     return {**r, "lista": fornecedores.listar()}
 
 
+SENHA_MARGENS = os.environ.get("GOLDMED_SENHA_MARGENS", "")
+
+
+@app.get("/margens-sku", response_class=HTMLResponse)
+def tela_margens_sku(request: Request):
+    v = _vigente()
+    return tpl.TemplateResponse(request, "margens_sku.html", {
+        "pagina": "margens_sku", "v": v, "P": v["dados"], "produtos": skus.listar(), "pede_senha": bool(SENHA_MARGENS),
+        "textos": ajuda.CAMPOS, "validar": set(),
+    })
+
+
+@app.get("/api/skus")
+def api_skus():
+    return skus.listar()
+
+
+@app.get("/api/skus/{codigo}/historico")
+def api_sku_hist(codigo: str):
+    return banco.historico_margens_sku(codigo)
+
+
+@app.post("/api/skus/{codigo}/margens")
+async def api_sku_margens(codigo: str, request: Request):
+    """Grava as margens do SKU. Permissão: perfil Diretoria e, se o servidor tiver senha configurada, a senha."""
+    corpo = await request.json()
+    if corpo.get("perfil") != "diretoria":
+        return JSONResponse({"erro": "Só o perfil Diretoria pode alterar margens por SKU."}, status_code=403)
+    if SENHA_MARGENS and corpo.get("senha") != SENHA_MARGENS:
+        return JSONResponse({"erro": "Senha de alteração de margens incorreta."}, status_code=403)
+    autor = (corpo.get("autor") or "").strip()
+    if not autor:
+        return JSONResponse({"erro": "Escreva seu nome antes de salvar, para o histórico mostrar quem alterou."}, status_code=400)
+    prod = next((p for p in banco.listar_produtos() if p["codigo"] == codigo), None)
+    if not prod:
+        return JSONResponse({"erro": "SKU não encontrado."}, status_code=404)
+    destinos = corpo.get("aplicar_em") or [codigo]
+    try:
+        linhas = skus.validar(corpo.get("linhas"), _vigente()["dados"], prod.get("canal", "importado"))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    validos = {p["codigo"] for p in banco.listar_produtos()}
+    for cod in destinos:
+        if cod in validos:
+            banco.salvar_margens_sku(cod, linhas, autor, corpo.get("nota") or ("copiado do SKU " + codigo if cod != codigo else ""))
+    return {"ok": True, "gravados": [c for c in destinos if c in validos], "produtos": skus.listar()}
+
+
 @app.post("/api/compor")
 async def api_compor(request: Request):
     corpo = await request.json()
+    venda = corpo.get("venda") or {}
+    item = corpo.get("item") or {}
+    if item.get("codigo") and "margem_sku" not in venda:
+        venda["margem_sku"] = skus.margem_para(item["codigo"], venda.get("cliente"))
     P = _ptax(completar(corpo.get("dados") or _vigente()["dados"]))
     try:
         return motor.compor(P, corpo["item"], corpo["venda"])

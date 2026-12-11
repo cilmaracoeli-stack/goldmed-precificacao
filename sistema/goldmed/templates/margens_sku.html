@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Margem por SKU{% endblock %}
+{% block migalha %}Precificação › Margem por SKU{% endblock %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div>
+    <h1>Margem de contribuição por SKU</h1>
+    <p class="sub">Margem diferenciada por produto e tipo de cliente · importados e nacionais · alteração só pelo perfil Diretoria</p>
+  </div>
+  <div class="ferr">
+    <input id="autor" placeholder="Seu nome (obrigatório)">
+    <input id="nota" placeholder="Motivo da alteração" class="largo">
+    {% if pede_senha %}<input id="senha" type="password" placeholder="Senha de margens">{% endif %}
+  </div>
+</div>
+<div id="msg" class="msg oculto" role="status"></div>
+<div id="bloqueio" class="alerta oculto"><span><b>Somente leitura.</b> Só o perfil <b>Diretoria</b> pode alterar margens por SKU. Troque o perfil no alto da tela, se tiver autorização.</span></div>
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Escolha o SKU</b> na lista à esquerda. Use a busca para achar pelo código ou pelo nome.</li>
+    <li><b>Preencha só o que for diferente.</b> Para cada tipo de cliente há três margens: <b>mínima</b> (limite do desconto do vendedor), <b>da tabela</b> (usada no preço de tabela) e <b>máxima</b>. Campo vazio = vale a margem do tipo de cliente, que aparece em cinza.</li>
+    <li><b>Confira o preço</b> na coluna da direita: preço de tabela sem CBS em MG e o desconto máximo que resulta da margem mínima. Recalcula na hora, antes de salvar.</li>
+    <li><b>Salve</b> com seu nome. Para repetir as mesmas margens nos outros modelos da linha (ex.: todos os Silotull), use "Salvar e aplicar a toda a linha".</li>
+  </ol>
+  <p>Regras: mínima ≤ tabela ≤ máxima. Margens e tipos de cliente ainda serão validados com a Teresinha.</p>
+</details>
+
+<div class="sku-grade">
+  <section class="card sku-lista">
+    <input id="filtroSku" placeholder="Buscar SKU por código ou nome" autocomplete="off">
+    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label></div>
+    <ul id="listaSku"></ul>
+    <p class="exp" id="totSku"></p>
+  </section>
+  <section class="card sku-editor" id="editor">
+    <p class="exp">Escolha um SKU na lista.</p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>let PRODUTOS = {{ produtos|tojson }}; const P = {{ P|tojson }}; const PEDE_SENHA = {{ 'true' if pede_senha else 'false' }};</script>
+<script src="/static/margens.js"></script>
+{% endblock %}

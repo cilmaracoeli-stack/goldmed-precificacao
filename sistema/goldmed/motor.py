@@ -241,6 +241,16 @@ def compor(P, item, venda):
     prazo = cap["prazo"] if lic else cli["prazo"]
     mc_padrao = cli["mc_imp"] if imp else cli["mc_nac"]
     mc_min = cli["mc_min_imp"] if imp else cli["mc_min_nac"]
+    mc_max = None
+    # margem diferenciada do SKU para este tipo de cliente (campo vazio = margem do tipo)
+    sku = venda.get("margem_sku") or {}
+    if sku.get("mc") is not None:
+        mc_padrao = float(sku["mc"])
+    if sku.get("mc_min") is not None:
+        mc_min = float(sku["mc_min"])
+    if sku.get("mc_max") is not None:
+        mc_max = float(sku["mc_max"])
+    origem_mc = "SKU" if any(sku.get(k) is not None for k in ("mc", "mc_min", "mc_max")) else "tipo de cliente"
     mc = venda.get("margem")
     mc = mc_padrao if mc in (None, "") else float(mc)
 
@@ -284,6 +294,8 @@ def compor(P, item, venda):
     preco_min = preco_com(min(mc_min, mc_padrao))
     desc_max = 1 - preco_min / preco_tab if preco_tab and preco_min else 0.0
     desc = 1 - preco / preco_tab if preco_tab else 0.0
+    if mc_max is not None and mc > mc_max + 1e-9:
+        avisos.append(f"Margem acima da máxima deste SKU para o tipo de cliente ({mc_max*100:.1f}%).".replace(".", ","))
     if mc < mc_min - 1e-9:
         avisos.append(f"Margem abaixo da mínima do tipo de cliente ({mc_min*100:.1f}%): o desconto passa do máximo permitido ({desc_max*100:.1f}%).".replace(".", ","))
 
@@ -330,7 +342,7 @@ def compor(P, item, venda):
         "margem_rs": (preco - st_rep) * mc,
         "exonerado": {"com_icms": preco / (1 - ic["mg_destaca"]), "desonerado": preco / (1 - ic["mg_destaca"]) * ic["mg_destaca"]} if perfil["exonerado"] else None,
         "comissao": {"perfil": vend["nome"], "base": com_base, "aplicada": com, "fator": com / com_base if com_base else 1.0},
-        "tabela": {"mc_padrao": mc_padrao, "mc_min": mc_min, "preco_tabela": preco_tab, "preco_minimo": preco_min,
+        "tabela": {"mc_padrao": mc_padrao, "mc_min": mc_min, "mc_max": mc_max, "origem": origem_mc, "preco_tabela": preco_tab, "preco_minimo": preco_min,
                    "desconto_max": desc_max, "desconto": desc},
         "avisos": avisos,
     }

@@ -263,7 +263,8 @@
   </article>
 
   <article id="s5" class="card aba-pane" data-aba="s5">
-    <h2><span>5</span> Tipos de cliente, margens e CAPAG</h2>
+    <h2><span>5</span> Tipos de cliente, margens e CAPAG{% if "clientes" in validar %} <em class="tag" title="Margens, prazos e CAPAG ainda serão validados com a Teresinha.">validar com a Teresinha</em>{% endif %}</h2>
+    <p class="exp">Margem diferente para um produto específico? Use a tela <a href="/margens-sku">Margem por SKU</a>.</p>
     {{ m.intro("s5") }}
     <table class="tab larga">
       <tr><th>Tipo de cliente</th><th>MC importado {{ m.info(colunas.mc) }}</th><th>MC nacional {{ m.info(colunas.mc) }}</th><th>Prazo (dias) {{ m.info(colunas.prazo) }}</th><th>Frete adicional {{ m.info(colunas.frete_ad) }}</th><th>Revenda {{ m.info(colunas.revenda) }}</th></tr>

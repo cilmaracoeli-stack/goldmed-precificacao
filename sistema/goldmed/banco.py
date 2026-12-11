@@ -18,6 +18,13 @@ def _con():
     c.execute("""CREATE TABLE IF NOT EXISTS fornecedores (
         chave TEXT PRIMARY KEY, cnpj TEXT, razao_social TEXT NOT NULL, apelido TEXT, cidade TEXT, uf TEXT,
         origem TEXT, ultima_compra TEXT, fonte TEXT, atualizado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS produtos (
+        codigo TEXT PRIMARY KEY, dados TEXT NOT NULL, fonte TEXT, atualizado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS margens_sku (
+        codigo TEXT NOT NULL, cliente TEXT NOT NULL, mc_min REAL, mc REAL, mc_max REAL,
+        autor TEXT, nota TEXT, atualizado_em TEXT, PRIMARY KEY (codigo, cliente))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS margens_sku_hist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT, dados TEXT, autor TEXT, nota TEXT, criado_em TEXT)""")
     return c
 
 
@@ -85,3 +92,50 @@ def historico(limite=20):
     with _con() as c:
         rs = c.execute("SELECT id, criado_em, autor, nota FROM parametros ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
     return [{"id": r[0], "criado_em": r[1], "autor": r[2], "nota": r[3]} for r in rs]
+
+
+def gravar_produtos(lista, fonte):
+    agora = datetime.now().isoformat(timespec="seconds")
+    n = 0
+    with _con() as c:
+        for p in lista:
+            if c.execute("SELECT 1 FROM produtos WHERE codigo=?", (p["codigo"],)).fetchone() is None:
+                c.execute("INSERT INTO produtos (codigo, dados, fonte, atualizado_em) VALUES (?,?,?,?)",
+                          (p["codigo"], json.dumps(p, ensure_ascii=False), fonte, agora))
+                n += 1
+    return n
+
+
+def listar_produtos():
+    with _con() as c:
+        rs = c.execute("SELECT dados FROM produtos").fetchall()
+    return [json.loads(r[0]) for r in rs]
+
+
+def margens_sku(codigo=None):
+    """{codigo: {cliente: {mc_min, mc, mc_max, autor, atualizado_em}}}"""
+    q = "SELECT codigo, cliente, mc_min, mc, mc_max, autor, atualizado_em FROM margens_sku"
+    with _con() as c:
+        rs = c.execute(q + (" WHERE codigo=?" if codigo else ""), ((codigo,) if codigo else ())).fetchall()
+    out = {}
+    for cod, cli, a, b, d, autor, em in rs:
+        out.setdefault(cod, {})[cli] = {"mc_min": a, "mc": b, "mc_max": d, "autor": autor, "atualizado_em": em}
+    return out
+
+
+def salvar_margens_sku(codigo, linhas, autor, nota):
+    agora = datetime.now().isoformat(timespec="seconds")
+    with _con() as c:
+        c.execute("DELETE FROM margens_sku WHERE codigo=?", (codigo,))
+        for cli, v in linhas.items():
+            if any(v.get(k) is not None for k in ("mc_min", "mc", "mc_max")):
+                c.execute("INSERT INTO margens_sku (codigo, cliente, mc_min, mc, mc_max, autor, nota, atualizado_em) VALUES (?,?,?,?,?,?,?,?)",
+                          (codigo, cli, v.get("mc_min"), v.get("mc"), v.get("mc_max"), autor, nota, agora))
+        c.execute("INSERT INTO margens_sku_hist (codigo, dados, autor, nota, criado_em) VALUES (?,?,?,?,?)",
+                  (codigo, json.dumps(linhas), autor, nota, agora))
+
+
+def historico_margens_sku(codigo, limite=10):
+    with _con() as c:
+        rs = c.execute("SELECT criado_em, autor, nota FROM margens_sku_hist WHERE codigo=? ORDER BY id DESC LIMIT ?", (codigo, limite)).fetchall()
+    return [{"criado_em": r[0], "autor": r[1], "nota": r[2]} for r in rs]

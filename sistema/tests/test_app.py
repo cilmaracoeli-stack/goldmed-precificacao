@@ -75,3 +75,26 @@ def test_migracao_cbs_11_35_para_10_40(tmp_path, monkeypatch):
     from goldmed.app import app
     v = TestClient(app).get("/api/parametros").json()
     assert v["dados"]["federais"]["cbs"] == 0.104
+
+
+def test_margem_por_sku_permissao_e_uso_no_calculo(tmp_path, monkeypatch):
+    from goldmed import banco
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "s.db"))
+    from goldmed.app import app
+    c = TestClient(app)
+    assert c.get("/margens-sku").status_code == 200
+    skus = c.get("/api/skus").json()
+    assert {"1108", "1161", "1109", "1110", "2215", "2216", "823"} <= {p["codigo"] for p in skus}
+    linhas = {"hospital": {"mc_min": 0.20, "mc": 0.30, "mc_max": 0.35}}
+    corpo = {"perfil": "comercial", "autor": "X", "linhas": linhas}
+    assert c.post("/api/skus/1108/margens", json=corpo).status_code == 403
+    assert c.post("/api/skus/1108/margens", json={**corpo, "perfil": "diretoria", "linhas": {"hospital": {"mc_min": 0.4, "mc": 0.3}}}).status_code == 400
+    r = c.post("/api/skus/1108/margens", json={**corpo, "perfil": "diretoria", "aplicar_em": ["1108", "1161"]}).json()
+    assert r["gravados"] == ["1108", "1161"]
+    item = {"canal": "importado", "fob_usd": 1.11, "codigo": "1108"}
+    d = c.post("/api/compor", json={"item": item, "venda": {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}}).json()
+    assert d["tabela"]["mc_padrao"] == 0.30 and d["tabela"]["origem"] == "SKU"
+    assert [p for p in d["partes"] if p["k"] == "mc"][0]["pct"] == 0.30
+    outro = c.post("/api/compor", json={"item": item, "venda": {"uf": "MG", "perfil": "pj_cf", "cliente": "clinica"}}).json()
+    assert outro["tabela"]["origem"] == "tipo de cliente"
+    assert c.get("/api/skus/1161/historico").json()[0]["autor"] == "X"
