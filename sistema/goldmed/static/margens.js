@@ -23,15 +23,17 @@
   function lista() {
     const q = $("#filtroSku").value.trim().toUpperCase();
     const canal = document.querySelector('[name=canalSku]:checked').value;
-    const vis = PRODUTOS.filter((p) => (!canal || p.canal === canal) && (!q || (p.codigo + " " + p.descricao + " " + (p.grupo || "")).toUpperCase().includes(q)));
+    const ok = (p) => canal === "sem_sku" ? p.sem_sku : canal === "sem_anvisa" ? (p.canal === "importado" && !p.anvisa) : (!canal || p.canal === canal);
+    const vis = PRODUTOS.filter((p) => ok(p) && (!q || [p.codigo, p.descricao, p.grupo, p.anvisa, p.codigo_fornecedor].join(" ").toUpperCase().includes(q)));
     let h = "", g = null;
     vis.forEach((p) => {
       if (p.grupo !== g) { g = p.grupo; h += `<li class="grupo">${esc(g || "Sem linha")}</li>`; }
       const n = Object.keys(p.margens || {}).length;
-      h += `<li class="sku${atual && atual.codigo === p.codigo ? " on" : ""}" data-c="${esc(p.codigo)}"><b>${esc(p.codigo)}</b> ${esc(p.descricao)}${n ? `<span class="chip ok">margem própria · ${n}</span>` : ""}${p.sem_custo ? `<span class="chip alerta-chip">sem custo</span>` : ""}</li>`;
+      h += `<li class="sku${atual && atual.codigo === p.codigo ? " on" : ""}" data-c="${esc(p.codigo)}"><b>${esc(p.sem_sku ? "sem SKU" : p.codigo)}</b> ${esc(p.descricao)}${p.anvisa ? `<span class="chip anvisa" title="Registro ANVISA">ANVISA ${esc(p.anvisa)}</span>` : (p.canal === "importado" ? `<span class="chip alerta-chip">sem ANVISA</span>` : "")}${p.sem_sku ? `<span class="chip semsku" title="Está na tabela de importados, mas não tem SKU no Fluxis">cadastrar no Fluxis</span>` : ""}${n ? `<span class="chip ok">margem própria · ${n}</span>` : ""}${p.sem_custo ? `<span class="chip alerta-chip">sem custo</span>` : ""}</li>`;
     });
     $("#listaSku").innerHTML = h || "<li>Nenhum SKU encontrado.</li>";
-    $("#totSku").textContent = `${vis.length} de ${PRODUTOS.length} SKUs · ${PRODUTOS.filter((p) => Object.keys(p.margens || {}).length).length} com margem própria`;
+    const imp = PRODUTOS.filter((p) => p.canal === "importado");
+    $("#totSku").textContent = `${vis.length} de ${PRODUTOS.length} itens · ${imp.length} importados (${imp.filter((p) => p.anvisa).length} com ANVISA, ${PRODUTOS.filter((p) => p.sem_sku).length} sem SKU no Fluxis) · ${PRODUTOS.filter((p) => Object.keys(p.margens || {}).length).length} com margem própria`;
   }
   $("#filtroSku").addEventListener("input", lista);
   document.querySelectorAll("[name=canalSku]").forEach((r) => r.addEventListener("change", lista));
@@ -46,9 +48,16 @@
     atual = PRODUTOS.find((p) => p.codigo === codigo); if (!atual) return;
     const p = atual, s = suf(p), mg = p.margens || {};
     const linha = PRODUTOS.filter((x) => x.grupo && x.grupo === p.grupo);
-    let h = `<div class="sku-cab"><h2>${esc(p.codigo)} · ${esc(p.descricao)}</h2>
+    const fobT = p.fob_tabela != null && p.fob_usd != null && Math.abs(p.fob_tabela - p.fob_usd) > 0.0005 ? ` · tabela US$ ${p.fob_tabela.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}` : "";
+    const reg = p.canal !== "importado" ? "" : `<div class="anvisa-destaque">
+        <span><span class="rot">Registro ANVISA</span>${p.anvisa ? `<span class="reg">${esc(p.anvisa)}</span>${p.anvisa_goldmed ? ' <span class="chip ok" title="Raiz 816060900: registro da GoldMed Import">registro GoldMed</span>' : ""}` : '<span class="chip alerta-chip">não informado na tabela</span>'}</span>
+        ${p.codigo_fornecedor ? `<span><span class="rot">Cód. Pharmaplast</span><b>${esc(p.codigo_fornecedor)}</b></span>` : `<span class="chip alerta-chip">fora da tabela de importados</span>`}
+        ${p.dimensao ? `<span><span class="rot">Medida</span>${esc(p.dimensao)}${p.cor ? " · " + esc(p.cor) : ""}</span>` : ""}
+        <span><span class="rot">ICMS</span>${p.regime_especial || p.anvisa_goldmed ? "regime especial da importação direta" : "conforme parametrização"}</span>
+      </div>${p.obs_canal ? `<p class="aviso">${esc(p.obs_canal)}</p>` : ""}${p.sem_sku ? `<p class="aviso">Este item está na tabela de preços de importados, mas <b>não tem SKU no Fluxis</b>. Cadastre no Fluxis; até lá ele aparece aqui com o código provisório ${esc(p.codigo)}. Margens gravadas no código provisório precisarão ser refeitas no SKU definitivo.</p>` : ""}`;
+    let h = `<div class="sku-cab"><h2>${esc(p.sem_sku ? p.codigo_fornecedor : p.codigo)} · ${esc(p.descricao)}</h2>
       <p class="chips"><span class="chip">${esc(p.grupo || "sem linha")}</span><span class="chip">${p.canal === "importado" ? "Importado direto" : "Fornecedor nacional"}</span><span class="chip">NCM ${esc(p.ncm)}</span>
-      ${p.canal === "importado" ? `<span class="chip${p.fob_estimado ? " alerta-chip" : ""}" title="${p.fob_estimado ? "FOB estimado pelo custo da planilha (÷ 7,44). Confirme na próxima fatura do fornecedor." : "FOB da última compra"}">FOB US$ ${p.fob_usd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${p.fob_estimado ? " · estimado" : ""}</span>` : `<span class="chip">NF ${fmtR(p.nf_valor)}</span>`}</p></div>`;
+      ${p.canal === "importado" ? `<span class="chip${p.fob_estimado ? " alerta-chip" : ""}" title="${p.fob_estimado ? "FOB estimado pelo custo da planilha (÷ 7,44). Confirme na próxima fatura do fornecedor." : (p.fob_fonte === "tabela de importados" ? "FOB da tabela de preços de importados (Pharmaplast)" : "FOB da última importação")}">${p.fob_usd == null ? "sem FOB" : `FOB US$ ${p.fob_usd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}${p.fob_estimado ? " · estimado" : ""}${p.fob_fonte === "tabela de importados" ? " · tabela" : ""}${fobT}</span>` : `<span class="chip">NF ${fmtR(p.nf_valor)}</span>`}</p>${reg}</div>`;
     h += `<table class="tab larga" id="tabSku"><thead><tr><th>Tipo de cliente</th><th>MC mínima ${m("Limite do desconto: o vendedor não pode reduzir a margem abaixo deste valor na proposta.")}</th><th>MC da tabela ${m("Margem usada para formar o preço de tabela deste SKU.")}</th><th>MC máxima ${m("Teto da margem nas propostas deste SKU. Vazio = sem teto.")}</th><th>Preço de tabela sem CBS (MG) ${m("Simulação em MG com o destinatário típico do tipo de cliente (revenda, PJ consumidor final, órgão público ou PF), CAPAG A, perfil de comissão da tabela.")}</th><th>Preço com CBS ${m("Preço sem CBS + CBS por fora (alíquota do enquadramento do produto; zero ou reduzida para órgão público quando a regra permitir). Não inclui ICMS-ST.")}</th><th>Desconto máx.</th></tr></thead><tbody>`;
     TIPOS.forEach((t) => {
       const v = mg[t.id] || {};

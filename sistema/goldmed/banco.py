@@ -106,6 +106,27 @@ def gravar_produtos(lista, fonte):
     return n
 
 
+def atualizar_produtos(lista, fonte):
+    """Inclui SKUs novos e completa/atualiza os já cadastrados com os campos do arquivo (ex.: vínculo à tabela de importados)."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    n = 0
+    with _con() as c:
+        for p in lista:
+            r = c.execute("SELECT dados FROM produtos WHERE codigo=?", (p["codigo"],)).fetchone()
+            if r is None:
+                c.execute("INSERT INTO produtos (codigo, dados, fonte, atualizado_em) VALUES (?,?,?,?)",
+                          (p["codigo"], json.dumps(p, ensure_ascii=False), fonte, agora))
+                n += 1
+                continue
+            antigo = json.loads(r[0])
+            novo = {**antigo, **p}
+            if novo != antigo:
+                c.execute("UPDATE produtos SET dados=?, fonte=?, atualizado_em=? WHERE codigo=?",
+                          (json.dumps(novo, ensure_ascii=False), fonte, agora, p["codigo"]))
+                n += 1
+    return n
+
+
 def listar_produtos():
     with _con() as c:
         rs = c.execute("SELECT dados FROM produtos").fetchall()

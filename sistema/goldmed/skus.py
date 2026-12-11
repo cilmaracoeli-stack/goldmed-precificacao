@@ -13,13 +13,47 @@ BASE = os.path.join(os.path.dirname(__file__), "produtos_teste.json")
 BASE_LOCAL = os.environ.get("GOLDMED_PRODUTOS", os.path.join(os.path.dirname(__file__), "..", "dados", "produtos_base.json"))
 
 
+# Registro ANVISA dos produtos importados pela própria GoldMed Import: raiz 816060900 (Cilmara, 11/12/2026).
+# Esses produtos seguem o regime especial de ICMS da importação direta (parametrização fiscal).
+RAIZ_ANVISA_GOLDMED = "816060900"
+
+
+def anvisa_da_descricao(texto):
+    """Acha o registro ANVISA da GoldMed escrito na descrição (aceita pontos, espaços e o zero a mais digitado)."""
+    import re
+    m = re.search(r"816060\d{4,6}", re.sub(r"(?<=\d)[\s.](?=\d)", "", str(texto or "")))
+    if not m:
+        return None
+    d = re.sub(r"\D", "", m.group(0))
+    if len(d) == 12:
+        d = d.replace("8160600", "816060", 1) if d.startswith("8160600") else d[:9] + d[-2:]
+    return d if len(d) == 11 else None
+
+
+def marcar_goldmed(p):
+    """Registro com raiz 816060900 = importado direto GoldMed (regime especial), mesmo que o cadastro diga outra coisa."""
+    a = p.get("anvisa") or anvisa_da_descricao(p.get("descricao"))
+    if a and not p.get("anvisa"):
+        p["anvisa"], p["anvisa_origem"] = a, "descrição do SKU"
+    if a and a.startswith(RAIZ_ANVISA_GOLDMED):
+        p["anvisa_goldmed"] = True
+        if p.get("canal") != "importado":
+            p["canal_origem"], p["canal"] = p.get("canal"), "importado"
+            p["obs_canal"] = "Reclassificado para importado direto: registro ANVISA da GoldMed (raiz 816060900)."
+            p.setdefault("fob_usd", None)
+            p["sem_custo"] = not p.get("fob_usd")
+        p["regime_especial"] = True
+    return p
+
+
 def semear():
     n = 0
     with open(BASE, encoding="utf-8") as f:
         n += banco.gravar_produtos(json.load(f), "SKUs de teste pedidos pela Cilmara (11/12/2026)")
     if os.path.exists(BASE_LOCAL):
         with open(BASE_LOCAL, encoding="utf-8") as f:
-            n += banco.gravar_produtos(json.load(f), "cadastro de SKUs da base GoldMed")
+            # o arquivo da base é a referência do cadastro: inclui novos e atualiza os existentes
+            n += banco.atualizar_produtos(json.load(f), "cadastro de SKUs da base GoldMed")
     return n
 
 
@@ -65,6 +99,7 @@ def ler_fluxis(texto):
         achados[cod] = p
     for p in achados.values():
         p.pop("_dt", None)
+        marcar_goldmed(p)
     return list(achados.values())
 
 
@@ -90,14 +125,18 @@ def cadastrar(d):
         p.update(fob_usd=num("fob_usd"), fob_estimado=False)
     else:
         p.update(nf_valor=num("nf_valor"), aliq_icms_compra=num("aliq_icms_compra") or 0.0)
+    if d.get("anvisa"):
+        import re
+        p["anvisa"], p["anvisa_origem"] = re.sub(r"\D", "", str(d["anvisa"])), "cadastro manual"
     p["sem_custo"] = (p.get("fob_usd") if canal == "importado" else p.get("nf_valor")) in (None, 0)
+    marcar_goldmed(p)
     banco.gravar_produtos([p], "cadastro manual")
     return p
 
 
 def listar():
     margens = banco.margens_sku()
-    ps = sorted(banco.listar_produtos(), key=lambda p: (p.get("grupo") or "", p["descricao"]))
+    ps = sorted(banco.listar_produtos(), key=lambda p: (p.get("canal") != "importado", p.get("grupo") or "", bool(p.get("sem_sku")), p["descricao"]))
     for p in ps:
         p["margens"] = margens.get(p["codigo"], {})
     return ps

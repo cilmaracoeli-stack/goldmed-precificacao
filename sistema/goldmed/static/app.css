@@ -177,11 +177,16 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .sku-grade{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:1100px){.sku-grade{grid-template-columns:1fr}}
 .sku-lista input#filtroSku{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--linha);border-radius:6px}
-.sku-canal{display:flex;gap:12px;font-size:12.5px;color:var(--cinza);margin:8px 0}
+.sku-canal{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--cinza);margin:8px 0}
 #listaSku{list-style:none;margin:0;padding:0;max-height:640px;overflow-y:auto}#listaSku li{padding:6px 8px;font-size:12.5px;border-bottom:1px solid var(--linha)}
 #listaSku li.grupo{background:#F3F4F6;font-weight:700;color:var(--marinho);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
 #listaSku li.sku{cursor:pointer}#listaSku li.sku:hover{background:var(--ouro-claro)}#listaSku li.sku.on{background:var(--ouro-claro);border-left:3px solid var(--ouro)}
 #listaSku .chip{margin-left:6px;font-size:10.5px}
+.chip.anvisa{background:#FDE8E9;color:#B3171C;font-weight:700;border:1px solid #F5B5B7}
+.chip.semsku{background:#FFF4D6;color:#8A6100;border:1px dashed #E0B84A}
+.anvisa-destaque{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:#FDF3F3;border-left:4px solid var(--vermelho,#ED3237);padding:8px 12px;margin:6px 0 10px;border-radius:4px;font-size:13px}
+.anvisa-destaque .reg{font-size:17px;font-weight:800;color:#B3171C;letter-spacing:.02em}
+.anvisa-destaque .rot{color:var(--cinza);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
 .sku-cab h2{margin:0 0 6px;font-size:16px}.chips .chip{margin-right:6px}
 #tabSku tr.proprio td{background:#FFF8E1}#tabSku td.preco,#tabSku td.desc{white-space:nowrap;font-variant-numeric:tabular-nums}
 #tabSku input::placeholder{color:#A0A3A8}
