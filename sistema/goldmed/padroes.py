@@ -34,6 +34,9 @@ PADROES = {
         "redutor_compras_gov": 0.397,   # LC 214, compras governamentais em 2027 (fontes divergem)
         "redutor_cumulativo": True, # redutor aplicado sobre a alíquota já reduzida pelo anexo
         "cbs_na_base_icms": True,   # contabilidade (07/12): ICMS e DIFAL sobre produto + frete + CBS
+        # LC 214, art. 12, § 2º, V: de 2026 a 2032 o ICMS (inclusive o DIFAL) NÃO integra a base da CBS/IBS.
+        # Conferido na NF-e 28832 da Vuelo (04/12/2026): base CBS = produto + frete − ICMS − PIS − COFINS; IPI fora.
+        "icms_fora_base_cbs": True,
         # IRPJ e CSLL no preço: sem previsão de lucro real em 2027 (taxas bancárias altas). Tirar dá
         # competitividade, mas se o prejuízo não for comprovado a margem cai. Validar com a Teresinha.
         "irpj_csll_no_preco": True,
@@ -152,7 +155,7 @@ PADROES = {
 
 # Itens pendentes de confirmação do contador (aparecem destacados na tela)
 # premissas ainda pendentes de validação (as demais foram validadas pela Cilmara em 10/12/2026)
-VALIDAR = {"federais.irpj_csll_no_preco", "clientes", "fcp_al_rj", "margens_sku"}
+VALIDAR = {"federais.irpj_csll_no_preco", "clientes", "fcp_al_rj", "margens_sku", "membracel_icms"}
 
 
 def padroes():

@@ -15,14 +15,15 @@ def test_custo_importado_regra_padrao():
 def test_custo_nacional_tira_credito_icms_e_nao_soma_cbs():
     c = motor.custo_compra(P(), {"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12, "ipi": 5})
     assert c["custo"] == pytest.approx(100 + 5 - 12)
-    assert c["credito_cbs"] == pytest.approx(100 * 0.104)
+    assert c["credito_cbs"] == pytest.approx((100 - 12) * 0.104)  # ICMS fora da base da CBS (LC 214, art. 12, § 2º, V)
 
 
 def test_importado_mg_usa_icms_efetivo_14_e_cbs_anexo_iv():
     d = motor.compor(P(), {"canal": "importado", "fob_usd": 10, "enquadramento": "anexo_iv"},
                      {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
     cbs = 0.104 * 0.4
-    soma = 0.14 * (1 + cbs) + 0.022 + 0.05 + 0.06 + 2 * 0.015 + 0.005 + 0.26
+    fator = 1 + cbs * (1 - 0.18) / (1 + 0.18 * cbs)  # base do ICMS = P + CBS; base da CBS = P − ICMS
+    soma = 0.14 * fator + 0.022 + 0.05 + 0.06 + 2 * 0.015 + 0.005 + 0.26
     assert d["cbs_pct"] == pytest.approx(cbs)
     assert d["preco_sem_cbs"] == pytest.approx(99.06 / (1 - soma))
     assert d["icms_destacado_pct"] == 0.18
@@ -54,7 +55,7 @@ def test_cebas_sem_redutor_fora_do_anexo():
 
 def test_credito_cbs_nacional_abate_recolhimento():
     d = motor.compor(P(), {"canal": "nacional", "nf_valor": 100}, {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"})
-    assert d["cbs_a_recolher"] == pytest.approx(d["cbs_rs"] - 10.4)
+    assert d["cbs_a_recolher"] == pytest.approx(d["cbs_rs"] - d["compra"]["credito_cbs"])
 
 
 def test_exonerado_fora_de_mg_recusado():
@@ -191,3 +192,20 @@ def test_irpj_csll_fora_do_preco():
     sem = motor.compor(p, it, v)
     assert sem["soma_pct"] == pytest.approx(com["soma_pct"] - 0.022)
     assert sem["preco_sem_cbs"] < com["preco_sem_cbs"] and any("IRPJ e CSLL fora" in a for a in sem["avisos"])
+
+
+def test_base_cbs_exclui_icms_como_na_nf_vuelo():
+    """NF-e 28832 da Vuelo (2026): produto + frete 1.826,57, ICMS 12% = 219,19; base antes de PIS/COFINS = 1.607,38."""
+    p = P()
+    p["federais"]["cbs_na_base_icms"] = False  # em 2026 a CBS de teste não entra na base do ICMS
+    t = motor.tributos_nota(p, 1826.57, 0.009, 0.12, 0.0)
+    assert t["icms_rs"] == pytest.approx(219.19, abs=0.01)
+    assert t["base_cbs"] == pytest.approx(1607.38, abs=0.01)
+
+
+def test_cbs_e_icms_circulares_2027():
+    """2027: ICMS sobre P + CBS e CBS sobre P − ICMS; as duas contas fecham entre si."""
+    p = P()
+    t = motor.tributos_nota(p, 100.0, 0.104, 0.18, 0.0)
+    assert t["icms_rs"] == pytest.approx(0.18 * (100 + t["cbs_rs"]))
+    assert t["cbs_rs"] == pytest.approx(0.104 * (100 - t["icms_rs"]))

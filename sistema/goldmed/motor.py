@@ -1,9 +1,15 @@
 """Motor de composição do preço — Lucro Real com CBS.
 
 Preço sem CBS (P) = (custo − ST da compra) / (1 − Σ percentuais) + repasse da ST
-Σ percentuais = ICMS efetivo (+DIFAL) × (1 + CBS, se a CBS integra a base) + IRPJ + CSLL
+Σ percentuais = ICMS efetivo (+DIFAL) × fator da base do ICMS + IRPJ + CSLL
                 + comissão + frete + custo financeiro + prêmio CAPAG + outras despesas + margem
-CBS é calculada por fora sobre P; o cliente paga P + CBS + ST (quando houver).
+CBS é calculada por fora; o cliente paga P + CBS (+ IBS) + ST (quando houver).
+
+Bases, como na NF-e do novo modelo (LC 214, art. 12, § 2º, V; NF-e Vuelo 28832):
+  base da CBS  = P − ICMS destacado − DIFAL          (ICMS fora da base da CBS de 2026 a 2032)
+  base do ICMS = P + CBS (+ IBS)                     (CBS na base do ICMS a partir de 2027, orientação contábil)
+As duas dependem uma da outra; resolvendo:  base CBS = P × (1 − t) / (1 + t × r),
+com t = ICMS destacado + DIFAL e r = CBS (+ IBS).
 """
 
 def anexo(P, enquadramento):
@@ -58,6 +64,26 @@ def aliquota_cbs(P, enquadramento, perfil):
         passos.append(("Redutor de compras governamentais", -desc))
         base = base - desc
     return base, passos
+
+
+def tributos_nota(P, preco, cbs, icms_dest, difal):
+    """Tributos da linha da nota para um preço sem CBS (valor do produto na NF), como no novo modelo de NF-e.
+
+    Retorna base e valor de ICMS, DIFAL, CBS e IBS. 'icms_dest' é a alíquota destacada (não a efetiva)."""
+    f = P["federais"]
+    ibs = f["ibs_teste"] if f["ibs_no_preco"] else 0.0
+    r = cbs + ibs
+    t = icms_dest + difal
+    k = 1.0 if f["cbs_na_base_icms"] else 0.0
+    if f.get("icms_fora_base_cbs", True):
+        base_cbs = preco * (1 - t) / (1 + k * t * r)
+    else:
+        base_cbs = preco
+    cbs_rs, ibs_rs = base_cbs * cbs, base_cbs * ibs
+    base_icms = preco + k * (cbs_rs + ibs_rs)
+    return {"base_icms": base_icms, "icms_rs": base_icms * icms_dest, "difal_rs": base_icms * difal,
+            "base_cbs": base_cbs, "cbs_rs": cbs_rs, "ibs_rs": ibs_rs,
+            "fator_base_icms": base_icms / preco if preco else 1.0}
 
 
 def cambio_efetivo(P):
@@ -161,7 +187,8 @@ def custo_compra(P, item, enquadramento="geral"):
     else:
         red = anexo(P, enquadramento)["reducao"] if P.get("anexos") else 0.0
         cbs_compra = P["federais"]["cbs"] * (1 - red)
-    cred_cbs = nf * cbs_compra if P["federais"]["credito_cbs_nacional"] else 0.0
+    base_cbs_compra = nf - cred_icms if P["federais"].get("icms_fora_base_cbs", True) else nf  # ICMS fora da base (LC 214, art. 12, § 2º, V)
+    cred_cbs = base_cbs_compra * cbs_compra if P["federais"]["credito_cbs_nacional"] else 0.0
     linhas += [
         ("Valor dos produtos na NF (sem CBS)", nf, "brl"),
         ("IPI", ipi, "brl"),
@@ -230,7 +257,9 @@ def compor(P, item, venda):
 
     # ---------- CBS ----------
     cbs, passos_cbs = aliquota_cbs(P, enq, perfil)
-    fator_base_icms = (1 + cbs) if f["cbs_na_base_icms"] else 1.0
+    # fator da base do ICMS (P + CBS, com a CBS calculada sem o ICMS na base): não depende de P
+    fator_base_icms = tributos_nota(P, 1.0, cbs, icms_dest, difal)["fator_base_icms"]
+    cbs_sobre_preco = tributos_nota(P, 1.0, cbs, icms_dest, difal)["cbs_rs"]  # CBS em % do preço sem CBS
 
     # ---------- percentuais sobre o preço sem CBS ----------
     irpj_csll = f.get("irpj_csll_no_preco", True)
@@ -241,7 +270,7 @@ def compor(P, item, venda):
     vend = _por_id(cm["perfis"], "id", venda.get("vendedor") or cm["padrao_tabela"])
     com_base = vend["comissao_licitacao"] if lic else vend["comissao"]
     if vd["comissao_sobre_cbs"]:
-        com_base = com_base * (1 + cbs)
+        com_base = com_base * (1 + cbs_sobre_preco)
     prazo = cap["prazo"] if lic else cli["prazo"]
     mc_padrao = cli["mc_imp"] if imp else cli["mc_nac"]
     mc_min = cli["mc_min_imp"] if imp else cli["mc_min_nac"]
@@ -266,7 +295,7 @@ def compor(P, item, venda):
 
     com = com_para(mc)
     partes = [
-        ("icms", "ICMS efetivo" + (" + DIFAL" if difal else "") + (" (base com CBS)" if f["cbs_na_base_icms"] and (icms_ef or difal) else ""), (icms_ef + difal) * fator_base_icms),
+        ("icms", "ICMS efetivo" + (" + DIFAL" if difal else "") + (" (base com CBS)" if f["cbs_na_base_icms"] and (icms_ef or difal) and cbs else ""), (icms_ef + difal) * fator_base_icms),
         ("irpj", "IRPJ" if irpj_csll else "IRPJ (fora do preço)", f["irpj"] if irpj_csll else 0.0),
         ("csll", "CSLL" if irpj_csll else "CSLL (fora do preço)", f["csll"] if irpj_csll else 0.0),
         ("com", f"Comissão · {vend['nome'].lower()}" + (" (licitação)" if lic else "") + (" reduzida com a margem" if com < com_base - 1e-12 else ""), com),
@@ -304,8 +333,9 @@ def compor(P, item, venda):
         avisos.append(f"Margem abaixo da mínima do tipo de cliente ({mc_min*100:.1f}%): o desconto passa do máximo permitido ({desc_max*100:.1f}%).".replace(".", ","))
 
     # ---------- por fora ----------
-    cbs_rs = preco * cbs
-    ibs_rs = preco * f["ibs_teste"] if f["ibs_no_preco"] else 0.0
+    nota_trib = tributos_nota(P, preco, cbs, icms_dest, difal)
+    cbs_rs = nota_trib["cbs_rs"]
+    ibs_rs = nota_trib["ibs_rs"]
     st_venda = 0.0
     # ST do importado direto: só itens sujeitos, destacada na nota para revenda e PF consumidor final (MG);
     # PJ consumidor final não paga
@@ -319,7 +349,7 @@ def compor(P, item, venda):
         avisos.append("ST de revenda fora de MG é emitida e paga pelo cliente.")
     cred_cbs = min(compra["credito_cbs"], cbs_rs) if not imp else 0.0
     cbs_recolher = cbs_rs - cred_cbs
-    base_icms = preco * fator_base_icms
+    base_icms = nota_trib["base_icms"]
     if perfil["redutor_gov"]:
         avisos.append("Órgão público: confirmar retenção da CBS na fonte e redutor de compras governamentais com o contador.")
 
@@ -337,6 +367,10 @@ def compor(P, item, venda):
         "cbs_pct": cbs,
         "cbs_passos": passos_cbs,
         "cbs_rs": cbs_rs,
+        "base_cbs": nota_trib["base_cbs"],
+        "cbs_sobre_preco": cbs_sobre_preco,
+        "base_icms": base_icms,
+        "difal_rs": nota_trib["difal_rs"],
         "ibs_rs": ibs_rs,
         "credito_cbs_compra": cred_cbs,
         "cbs_a_recolher": cbs_recolher,

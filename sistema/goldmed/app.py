@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import ajuda, banco, cambio, clientes, fornecedores, motor, skus
+from . import ajuda, banco, cambio, clientes, fornecedores, motor, propostas, skus
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -109,6 +109,7 @@ CENARIOS = [
 ROTULOS_VALIDAR = {
     "fcp_al_rj": "FCP: confirmar com o Matheus se nossas NCMs têm incidência em Alagoas (hoje 1%) e no RJ (hoje 2%)",
     "clientes": "Tipos de cliente, margens e CAPAG (validar com a Teresinha)",
+    "membracel_icms": "Membracel (NCM 3006.10.90): a Vuelo vende isento de ICMS (Convênio ICMS 01/99). Confirmar com o Matheus se a revenda da GoldMed também é isenta em MG e nas outras UFs (hoje o sistema cobra ICMS)",
     "margens_sku": "Margens de contribuição diferenciadas por SKU: definir em conjunto com a Teresinha (até lá valem as margens do tipo de cliente)",
     "federais.irpj_csll_no_preco": "IRPJ 1,2% e CSLL 1,0% no preço: sem previsão de lucro real em 2027, tirar dá competitividade, mas exige comprovar o prejuízo (validar com a Teresinha)",
 }
@@ -116,6 +117,7 @@ VALIDADAS = [
     "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
     "Alíquota da CBS 2027: 10,40% (referência do Senado)",
     "CBS na base do ICMS e do DIFAL",
+    "ICMS e DIFAL fora da base da CBS (LC 214, art. 12, § 2º, V; conferido na NF-e da Vuelo)",
     "Redutor de compras governamentais 2027",
     "MVA padrão de 65,83% (MVA por NCM)",
 ]
@@ -417,11 +419,7 @@ def api_cliente_consulta(cnpj: str):
 
 
 def _item_do_produto(p):
-    if p["canal"] == "importado":
-        return {"canal": "importado", "fob_usd": p.get("fob_usd"), "enquadramento": p.get("enquadramento") or "geral", "codigo": p["codigo"],
-                "st_sujeito": bool(p.get("st_sujeito")), "mva": p.get("mva")}
-    return {"canal": "nacional", "nf_valor": p.get("nf_valor"), "aliq_icms_compra": p.get("aliq_icms_compra") if p.get("aliq_icms_compra") is not None else 0.18,
-            "enquadramento": p.get("enquadramento") or "geral", "codigo": p["codigo"], "fornecedor": p.get("fornecedor"), "st": p.get("st")}
+    return propostas.item_do_produto(p)
 
 
 PERFIL_DO_TIPO = {"rev_var": "pj_rev", "rev_atac": "pj_rev", "licitacao": "orgao", "pf": "pf"}
@@ -481,8 +479,8 @@ async def api_tabela(request: Request):
             try:
                 d = motor.compor(P, _item_do_produto(p), {**venda, "margem_sku": (margens.get(p["codigo"]) or {}).get(venda["cliente"])})
                 t = d["tabela"]
-                lin.update(preco=t["preco_tabela"], cbs_pct=d["cbs_pct"], cbs=t["preco_tabela"] * d["cbs_pct"], st=d["st_venda"],
-                           total=t["preco_tabela"] * (1 + d["cbs_pct"]) + d["st_venda"] + d["ibs_rs"], minimo=t["preco_minimo"],
+                lin.update(preco=t["preco_tabela"], cbs_pct=d["cbs_pct"], cbs=d["cbs_rs"], base_cbs=d["base_cbs"], st=d["st_venda"],
+                           total=d["total_nota"], minimo=t["preco_minimo"],
                            icms=d["icms_destacado_pct"], difal=d["difal_pct"], regra=d["regra_icms"], mc=t["mc_padrao"], origem_mc=t["origem"],
                            exon=d["exonerado"])
             except (ValueError, KeyError) as e:
@@ -501,3 +499,65 @@ async def api_tabela(request: Request):
                                          "Regime normal (Lucro Real ou Presumido): toma crédito da CBS; o custo para ele é o preço sem CBS."
                                          if cli.get("simples") == "nao" else "Regime tributário não conferido: use o botão de conferência do Simples Nacional.")
     return {"contexto": ctx, "linhas": out}
+
+
+# ---------------- Propostas de venda ----------------
+@app.get("/propostas", response_class=HTMLResponse)
+def tela_propostas(request: Request):
+    v = _vigente()
+    P = v["dados"]
+    return tpl.TemplateResponse(request, "propostas.html", {"pagina": "propostas", "v": v, "P": P, "ufs": [u["uf"] for u in P["ufs"]],
+                                                           "tipos_proposta": propostas.TIPOS, "condicoes": propostas.CONDICOES_PADRAO,
+                                                           "empresa": propostas.empresa(), "textos": ajuda.CAMPOS, "validar": set(), **_ctx_cli(P)})
+
+
+@app.post("/api/propostas/calcular")
+async def api_proposta_calcular(request: Request):
+    P = _vigente()["dados"]
+    try:
+        return propostas.calcular(P, await request.json())
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
+@app.get("/api/propostas")
+def api_propostas():
+    _vigente()
+    return banco.listar_propostas()
+
+
+@app.get("/api/propostas/{pid}")
+def api_proposta(pid: int):
+    _vigente()
+    d = banco.obter_proposta(pid)
+    if not d:
+        return JSONResponse({"erro": "Proposta não encontrada."}, status_code=404)
+    return d
+
+
+@app.post("/api/propostas")
+async def api_proposta_salvar(request: Request):
+    P = _vigente()["dados"]
+    c = await request.json()
+    try:
+        pid, numero = propostas.salvar(P, c.get("proposta") or {}, c.get("autor") or "")
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {"id": pid, "numero": numero, "lista": banco.listar_propostas()}
+
+
+@app.post("/api/empresa-proposta")
+async def api_empresa(request: Request):
+    _vigente()
+    return propostas.salvar_empresa(await request.json())
+
+
+@app.get("/propostas/{pid}/imprimir", response_class=HTMLResponse)
+def tela_proposta_imprimir(request: Request, pid: int):
+    P = _vigente()["dados"]
+    d = banco.obter_proposta(pid)
+    if not d:
+        raise HTTPException(404, "Proposta não encontrada")
+    r = propostas.calcular(P, d)  # recalcula com os parâmetros vigentes só para conferência; a impressão usa o que foi salvo
+    return tpl.TemplateResponse(request, "proposta_imprimir.html", {"d": d, "r": d.get("calculo") or r, "empresa": propostas.empresa(),
+                                                                    "tipos": propostas.TIPOS, "validade_ate": propostas.validade_ate(d)})

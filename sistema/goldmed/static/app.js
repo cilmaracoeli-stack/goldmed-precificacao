@@ -82,7 +82,8 @@
     h += `<tr><td>Comissão · ${cm.perfil}</td><td>${fmtP(cm.base)}${cm.fator < 0.9999 ? ` → <b>${fmtP(cm.aplicada)}</b>` : ""}</td></tr></table>`;
     if (cm.fator < 0.9999) h += `<p class="nota">A margem caiu para ${fmtP(tb.mc_padrao * cm.fator)} de ${fmtP(tb.mc_padrao)}, então a comissão caiu na mesma proporção (× ${fmtN(cm.fator)}).</p>`;
     h += `<div class="kpis"><div><small>Markup sobre o custo</small><b>${fmtN(d.markup)}×</b></div><div><small>Margem</small><b>${fmtR(d.margem_rs)}</b></div><div><small>ICMS destacado</small><b>${fmtP(d.icms_destacado_pct)} · ${fmtR(d.icms_destacado_rs)}</b></div>`;
-    if (d.difal_pct) h += `<div><small>DIFAL na nota da GoldMed</small><b>${fmtP(d.difal_pct)}</b></div>`;
+    if (d.difal_pct) h += `<div><small>DIFAL na nota da GoldMed</small><b>${fmtP(d.difal_pct)} · ${fmtR(d.difal_rs)}</b></div>`;
+    h += `<div><small>Base da CBS (preço − ICMS − DIFAL)</small><b>${fmtR(d.base_cbs)}</b></div><div><small>CBS na nota</small><b>${fmtR(d.cbs_rs)}</b></div>`;
     h += `<div><small>CBS a recolher</small><b>${fmtR(d.cbs_a_recolher)}</b>${d.credito_cbs_compra ? `<small>após crédito de ${fmtR(d.credito_cbs_compra)}</small>` : ""}</div></div>`;
     h += `<details><summary>Como a CBS foi calculada</summary><table class="res">${d.cbs_passos.map(([n, v]) => linha(n, fmtP(v))).join("")}${linha("Alíquota aplicada", fmtP(d.cbs_pct), "tot")}</table></details>`;
     if (d.exonerado) h += `<p class="nota">ICMS exonerado: preço com ICMS ${fmtR(d.exonerado.com_icms)}, ICMS desonerado ${fmtR(d.exonerado.desonerado)}.</p>`;

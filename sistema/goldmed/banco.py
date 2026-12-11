@@ -31,7 +31,64 @@ def _con():
         id INTEGER PRIMARY KEY AUTOINCREMENT, cnpj TEXT, dados TEXT, autor TEXT, nota TEXT, criado_em TEXT)""")
     c.execute("""CREATE TABLE IF NOT EXISTS importacoes (
         id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT, criado_em TEXT, autor TEXT, resumo TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS propostas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, numero TEXT, tipo TEXT, cliente TEXT, total REAL, situacao TEXT,
+        autor TEXT, criado_em TEXT, atualizado_em TEXT, dados TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, dados TEXT NOT NULL, atualizado_em TEXT)""")
     return c
+
+
+def salvar_proposta(dados, autor):
+    """Grava a proposta (nova ou alteração) e devolve id e número (AAAA-NNNN)."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    with _con() as c:
+        pid = dados.get("id")
+        if pid and c.execute("SELECT 1 FROM propostas WHERE id=?", (pid,)).fetchone():
+            numero = c.execute("SELECT numero FROM propostas WHERE id=?", (pid,)).fetchone()[0]
+            dados["numero"] = numero
+            c.execute("UPDATE propostas SET tipo=?, cliente=?, total=?, situacao=?, autor=?, atualizado_em=?, dados=? WHERE id=?",
+                      (dados.get("tipo"), dados.get("cliente_nome"), dados.get("total"), dados.get("situacao") or "rascunho", autor, agora,
+                       json.dumps(dados, ensure_ascii=False), pid))
+        else:
+            ano = agora[:4]
+            n = c.execute("SELECT COUNT(*) FROM propostas WHERE numero LIKE ?", (ano + "-%",)).fetchone()[0] + 1
+            numero = f"{ano}-{n:04d}"
+            dados["numero"] = numero
+            cur = c.execute("INSERT INTO propostas (numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em, dados) VALUES (?,?,?,?,?,?,?,?,?)",
+                            (numero, dados.get("tipo"), dados.get("cliente_nome"), dados.get("total"), dados.get("situacao") or "rascunho", autor, agora, agora,
+                             json.dumps(dados, ensure_ascii=False)))
+            pid = cur.lastrowid
+            dados["id"] = pid
+            c.execute("UPDATE propostas SET dados=? WHERE id=?", (json.dumps(dados, ensure_ascii=False), pid))
+    return pid, numero
+
+
+def listar_propostas(limite=200):
+    with _con() as c:
+        rs = c.execute("SELECT id, numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em FROM propostas ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+    return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em"), r)) for r in rs]
+
+
+def obter_proposta(pid):
+    with _con() as c:
+        r = c.execute("SELECT dados, criado_em, atualizado_em, autor FROM propostas WHERE id=?", (pid,)).fetchone()
+    if not r:
+        return None
+    d = json.loads(r[0])
+    d.update(criado_em=r[1], atualizado_em=r[2], autor=r[3])
+    return d
+
+
+def ler_config(chave):
+    with _con() as c:
+        r = c.execute("SELECT dados FROM config WHERE chave=?", (chave,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def gravar_config(chave, dados):
+    with _con() as c:
+        c.execute("INSERT OR REPLACE INTO config (chave, dados, atualizado_em) VALUES (?,?,?)",
+                  (chave, json.dumps(dados, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
 
 
 def registrar_importacao(tipo, autor, resumo):

@@ -12,6 +12,7 @@ CAMPOS = {
     "federais.redutor_cumulativo": "Marcado: o redutor de compras governamentais é aplicado depois da redução do anexo (um desconto em cima do outro).",
     "federais.credito_cbs_nacional": "Na compra de fornecedor nacional, a CBS destacada na nota de compra é descontada da CBS a pagar na venda. Por isso ela não entra no custo.",
     "federais.credito_cbs_importado_contabil": "Na importação direta, o crédito existe só na contabilidade. O custo do importado continua sendo FOB × câmbio × fator.",
+    "federais.icms_fora_base_cbs": "Marcado: a CBS é calculada sobre o preço sem o ICMS destacado e sem o DIFAL, como manda a LC 214 (art. 12, § 2º, V) de 2026 a 2032 e como já sai na NF-e da Vuelo. Com o ICMS de 18% isso reduz a CBS cobrada do cliente em cerca de 18%. Desmarque só se a contabilidade orientar o contrário.",
     "federais.cbs_na_base_icms": "Marcado: o ICMS e o DIFAL são calculados sobre o preço com a CBS somada. Isso aumenta um pouco o ICMS. Orientação da contabilidade em 07/12.",
     "icms.regime_especial_importado": "Regime especial da GoldMed para o que ela importa diretamente: não paga ICMS na entrada e tem crédito presumido na venda.",
     "icms.mg_destaca": "ICMS que aparece na nota de venda dentro de MG.",

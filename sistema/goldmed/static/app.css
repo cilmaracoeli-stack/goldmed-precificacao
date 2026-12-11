@@ -259,3 +259,41 @@ a.botao.sec{border:1px solid var(--marinho);color:var(--marinho);background:#fff
 .alerta-cot{margin:10px 0 0;padding:8px 12px;background:#FFF4D6;border:1px solid #F0D58A;border-left:4px solid #E0A800;border-radius:6px;font-size:13px}.alerta-cot ul{margin:4px 0 0 18px;padding:0}
 .cli-est .est{flex:1 1 95px;font-size:20px;padding:8px 10px}
 .tarefas li.tarefa-alerta{background:#FFF4D6;border-radius:6px;padding:6px 8px;color:#8A6100}.tarefas li.tarefa-alerta a{color:#8A6100}
+/* propostas de venda */
+.cab-sec{font-size:15px;margin:0 0 10px}
+.cab-sec .sub{font-weight:400;color:var(--cinza,#737477);font-size:12px;margin-left:8px}
+.mini-modo{margin-top:6px}
+.mini-modo button{font-size:12px;padding:5px 10px}
+.tp-campos textarea{width:100%;font:inherit;padding:6px;border:1px solid #ccc;border-radius:4px}
+.prop-itens td{vertical-align:top}
+.prop-itens td.num,.prop-itens th.num{text-align:right;white-space:nowrap}
+.prop-itens td small{color:#737477}
+.prop-itens .i-prod{min-width:260px}
+.prop-itens .i-prod input{width:100%}
+.prop-itens .i-prod small{display:block;max-width:320px;margin-top:3px}
+.prop-itens textarea.i-ed{width:170px;font:inherit;font-size:12px}
+.prop-itens input.i-qtd{width:60px;text-align:right}
+.prop-itens input.i-preco{width:86px;text-align:right}
+.prop-itens input.i-preco.manual{background:#fff6d6;border-color:#d9a400}
+.prop-itens tr.abaixo td{background:#fdecec}
+.prop-itens tr.com-erro td.sem{color:#a33}
+.prop-itens td.forte{font-weight:700}
+.prop-acoes{display:flex;gap:14px;align-items:center;margin-top:8px}
+#pColarBox{margin-top:8px;display:flex;gap:8px;align-items:flex-start}
+#pColarBox textarea{width:320px}
+.nf-quadro{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #ccc;border-radius:4px;overflow:hidden}
+.nf-quadro div{padding:8px 10px;border-right:1px solid #e3e3e3;border-bottom:1px solid #e3e3e3}
+.nf-quadro .rot{display:block;font-size:10px;text-transform:uppercase;color:#737477}
+.nf-quadro b{font-size:15px}
+.nf-quadro .tot{background:#fdecec}
+.nf-quadro .tot b{color:#ED3237}
+label.bloco{display:block;margin-top:8px}
+label.bloco textarea{width:100%;font:inherit;padding:6px;margin-top:4px}
+.prop-salvar{display:flex;gap:12px;align-items:flex-end;margin-top:14px;flex-wrap:wrap}
+.prop-salvar label{display:flex;flex-direction:column;font-size:12px}
+#pListaBox summary{cursor:pointer}
+@media (max-width:1200px){.nf-quadro{grid-template-columns:repeat(3,1fr)}}
+.prop-itens .i-extra{display:flex;gap:6px;margin-top:4px}
+.prop-itens .i-extra textarea.i-ed{flex:1;width:auto;min-width:0}
+.prop-itens .i-extra input.i-marca{width:110px}
+.prop-itens .i-prod{min-width:330px}

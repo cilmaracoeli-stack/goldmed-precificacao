@@ -95,7 +95,7 @@
       const r = await fetch("/api/compor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item, venda }) });
       const d = await r.json(), tr = document.querySelector(`#tabSku tr[data-cli="${t.id}"]`); if (!tr) return;
       tr.querySelector(".preco").textContent = d.erro ? d.erro : fmtR(d.tabela.preco_tabela);
-      tr.querySelector(".precocbs").textContent = d.erro ? "" : fmtR(d.tabela.preco_tabela * (1 + d.cbs_pct));
+      tr.querySelector(".precocbs").textContent = d.erro ? "" : fmtR(d.tabela.preco_tabela * (1 + d.cbs_sobre_preco));
       tr.querySelector(".desc").textContent = d.erro ? "" : fmtP(d.tabela.desconto_max);
       tr.classList.toggle("proprio", Object.values(linhas[t.id] || {}).some((x) => x != null));
     }));

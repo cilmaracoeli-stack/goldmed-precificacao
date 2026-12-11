@@ -174,7 +174,8 @@ def test_tabela_por_tipo_cnpj_e_pf(tmp_path, monkeypatch):
     assert c.get("/tabela-precos").status_code == 200 and c.get("/clientes").status_code == 200
     t = c.post("/api/tabela", json={"modo": "tipo", "tipo": "clinica", "uf": "SP", "q": "1108"}).json()
     l = t["linhas"][0]
-    assert l["codigo"] == "1108" and abs(l["total"] - l["preco"] * (1 + l["cbs_pct"])) < 1e-9 and l["difal"] > 0
+    assert l["codigo"] == "1108" and abs(l["total"] - l["preco"] - l["cbs"]) < 1e-9 and l["difal"] > 0
+    assert l["cbs"] < l["preco"] * l["cbs_pct"]  # ICMS e DIFAL fora da base da CBS
     assert l["media_2026"]["media"] == 30.0 and t["contexto"]["pedido_minimo"] == 1500
     # CNPJ: cliente do Simples confirmado, média do próprio cliente, sem alerta de regime
     t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11.222.333/0001-81", "q": "1108"}).json()
@@ -250,3 +251,35 @@ def test_alerta_atualizar_lista_cebas(tmp_path, monkeypatch):
     assert any("vence em" in x for x in c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()["contexto"]["avisos"])
     assert clientes.alerta_lista_cebas(date.today() + timedelta(days=31))["alertas"][0].startswith("Lista do CEBAS-Saúde importada há 31 dias")
     assert "CEBAS" in c.get("/inicio").text
+
+
+def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
+    c = _base_clientes(tmp_path, monkeypatch)
+    assert c.get("/propostas").status_code == 200
+    # licitação com ICMS exonerado para órgão estadual de MG
+    corpo = {"tipo": "licitacao_exon", "modo": "cnpj", "cnpj": "19843929000100", "processo": "Pregão 37/2026", "capag": "B",
+             "itens": [{"codigo": "1108", "qtd": 10}, {"codigo": "NAOEXISTE", "qtd": 1}]}
+    r = c.post("/api/propostas/calcular", json=corpo).json()
+    l = r["linhas"][0]
+    assert r["venda"]["cliente"] == "licitacao" and l["exon"] and l["icms_rs"] == 0
+    assert abs(l["exon"]["com_icms"] * 0.82 - l["preco"]) < 1e-6 and "erro" in r["linhas"][1]
+    assert any("órgão estadual" in a for a in r["avisos"])
+    # preço digitado abaixo do mínimo: margem recalculada e alerta
+    corpo["itens"] = [{"codigo": "1108", "qtd": 10, "preco": l["preco_minimo"] * 0.9}]
+    r2 = c.post("/api/propostas/calcular", json=corpo).json()
+    l2 = r2["linhas"][0]
+    assert l2["abaixo_minimo"] and l2["mc_aplicada"] < l["mc_aplicada"] and abs(l2["preco"] - l["preco_minimo"] * 0.9) < 1e-6
+    # licitação exonerada fora de MG é recusada
+    assert c.post("/api/propostas/calcular", json={**corpo, "modo": "tipo", "cnpj": None, "uf": "SP"}).status_code == 400
+    # proposta direta para clínica em SP: DIFAL na linha e CBS sem ICMS/DIFAL na base
+    d = c.post("/api/propostas/calcular", json={"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}).json()
+    ld = d["linhas"][0]
+    assert ld["difal_pct"] > 0 and ld["difal_rs"] > 0
+    assert abs(ld["base_cbs"] - (ld["preco"] - ld["icms_rs"] - ld["difal_rs"])) < 1e-6
+    assert abs(d["totais"]["total_un"] - 5 * (ld["preco"] + ld["cbs_rs"] + ld["st_rs"])) < 1e-6
+    # salvar exige nome; depois numera e imprime
+    assert c.post("/api/propostas", json={"proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).status_code == 400
+    s = c.post("/api/propostas", json={"autor": "Teste", "proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).json()
+    assert s["numero"].endswith("-0001") and len(s["lista"]) == 1
+    h = c.get(f"/propostas/{s['id']}/imprimir")
+    assert h.status_code == 200 and "PROPOSTA COMERCIAL" in h.text and "CLINICA TESTE" in h.text and "DIFAL" in h.text

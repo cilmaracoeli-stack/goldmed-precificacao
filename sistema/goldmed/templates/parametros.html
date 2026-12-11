@@ -81,6 +81,7 @@
       {{ m.campo("federais.credito_cbs_nacional", "Crédito de CBS da compra nacional", P.federais.credito_cbs_nacional, "bool", "Abate a CBS da venda") }}
       {{ m.campo("federais.credito_cbs_importado_contabil", "Crédito no importado direto", P.federais.credito_cbs_importado_contabil, "bool", "Só contábil, não reduz o custo") }}
       {{ m.campo("federais.cbs_na_base_icms", "CBS integra a base do ICMS/DIFAL", P.federais.cbs_na_base_icms, "bool", "Orientação da contabilidade em 07/12") }}
+      {{ m.campo("federais.icms_fora_base_cbs", "ICMS e DIFAL fora da base da CBS", P.federais.icms_fora_base_cbs, "bool", "LC 214, art. 12, § 2º, V (2026 a 2032)") }}
     </div>
   </article>
 
@@ -347,7 +348,7 @@
     <div class="formula-grande">
       <div class="f-linha total"><span>Preço sem CBS = custo ÷ (1 − soma dos percentuais) + ST paga por guia</span><em>ST por guia só para nacional vendido em MG, sem margem</em></div>
       <div class="f-linha"><span>Soma dos percentuais (fatias do preço sem CBS):</span><em></em></div>
-      <div class="f-linha mais"><span>ICMS efetivo + DIFAL</span><em>{% if P.federais.cbs_na_base_icms %}× (1 + CBS), porque a CBS entra na base do ICMS{% endif %}</em></div>
+      <div class="f-linha mais"><span>ICMS efetivo + DIFAL</span><em>{% if P.federais.cbs_na_base_icms %}× fator da base (preço + CBS), porque a CBS entra na base do ICMS{% endif %}</em></div>
       <div class="f-linha mais"><span>IRPJ {{ pp(P.federais.irpj) }} + CSLL {{ pp(P.federais.csll) }}</span><em>{% if P.federais.irpj_csll_no_preco %}no preço (a validar com a Teresinha){% else %}fora do preço{% endif %}</em></div>
       <div class="f-linha mais"><span>Comissão do perfil de vendedor</span><em>representantes {{ pp(P.comissoes.perfis[0].comissao) }}, internos/externos {{ pp(P.comissoes.perfis[1].comissao) }}, licitação {{ pp(P.comissoes.perfis[0].comissao_licitacao) }}; cai na mesma proporção se a margem cair</em></div>
       <div class="f-linha mais"><span>Frete de venda da região + adicional do tipo de cliente</span><em>MG {{ pp(P.venda.frete_regiao.MG) }} · SP/RJ/ES {{ pp(P.venda.frete_regiao.SE) }} · Sul {{ pp(P.venda.frete_regiao.S) }} · CO {{ pp(P.venda.frete_regiao.CO) }} · NE {{ pp(P.venda.frete_regiao.NE) }} · Norte {{ pp(P.venda.frete_regiao.N) }}</em></div>
@@ -356,7 +357,8 @@
       <div class="f-linha mais"><span>Outras despesas variáveis {{ pp(P.venda.outras_despesas) }}</span><em></em></div>
       <div class="f-linha mais"><span>Margem de contribuição</span><em>do SKU (tela Margem por SKU) ou do tipo de cliente</em></div>
       <div class="f-linha"><span>Por fora do preço:</span><em></em></div>
-      <div class="f-linha mais"><span>+ CBS {{ pp(P.federais.cbs) }} × (1 − redução do anexo)</span><em>zero ou redutor para órgão público e CEBAS, conforme o anexo</em></div>
+      <div class="f-linha mais"><span>+ CBS {{ pp(P.federais.cbs) }} × (1 − redução do anexo) sobre a base da CBS</span><em>zero ou redutor para órgão público e CEBAS, conforme o anexo</em></div>
+      <div class="f-linha mais"><span>Base da CBS = preço sem CBS − ICMS destacado − DIFAL</span><em>{% if P.federais.icms_fora_base_cbs %}LC 214, art. 12, § 2º, V: o ICMS não entra na base da CBS de 2026 a 2032 (igual à NF-e da Vuelo){% else %}desligado: CBS sobre o preço inteiro{% endif %}</em></div>
       <div class="f-linha mais"><span>+ ICMS-ST da venda</span><em>só importado sujeito à ST, venda em MG para revenda ou PF</em></div>
       <div class="f-linha total"><span>= Total da nota (o cliente paga)</span><em></em></div>
     </div>
