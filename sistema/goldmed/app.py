@@ -108,6 +108,7 @@ CENARIOS = [
 ROTULOS_VALIDAR = {
     "fcp_al_rj": "FCP: confirmar com o Matheus se nossas NCMs têm incidência em Alagoas (hoje 1%) e no RJ (hoje 2%)",
     "clientes": "Tipos de cliente, margens e CAPAG (validar com a Teresinha)",
+    "margens_sku": "Margens de contribuição diferenciadas por SKU: definir em conjunto com a Teresinha (até lá valem as margens do tipo de cliente)",
     "federais.irpj_csll_no_preco": "IRPJ 1,2% e CSLL 1,0% no preço: sem previsão de lucro real em 2027, tirar dá competitividade, mas exige comprovar o prejuízo (validar com a Teresinha)",
 }
 VALIDADAS = [
