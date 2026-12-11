@@ -20,7 +20,7 @@
   <summary>Como usar esta tela</summary>
   <ol>
     <li><b>Escolha o SKU</b> na lista à esquerda (todos os SKUs da base: importados primeiro, por linha de produto; depois os nacionais). Use a busca para achar pelo código ou pelo nome. SKUs novos entram pelo botão "Importar SKUs novos (FLUXIS)" ou pelo cadastro manual.</li>
-    <li><b>Importados:</b> todos os produtos da tabela de preços de importados (Pharmaplast) estão vinculados, por linha de produto, com o <b>registro ANVISA em destaque</b> e o código do fornecedor. Registro com raiz <b>816060900</b> = importado pela GoldMed, com ICMS no regime especial. Itens da tabela sem SKU no Fluxis aparecem com o aviso "cadastrar no Fluxis" (filtro "Sem SKU no Fluxis"). A busca aceita o número do registro.</li>
+    <li><b>Importados:</b> todos os produtos da tabela de preços de importados (Pharmaplast) estão vinculados, por linha de produto, com o <b>registro ANVISA em destaque</b> e o código do fornecedor. Registro com raiz <b>816060900</b> = importado pela GoldMed, com ICMS no regime especial. Itens da tabela sem código no Fluxis ficam ocultos (relação na planilha Importados_tabela_ANVISA_GoldMed.xlsx); aparecem aqui quando o SKU for cadastrado no Fluxis e importado. A busca aceita o número do registro.</li>
     <li><b>Preencha só o que for diferente.</b> Para cada tipo de cliente há três margens: <b>mínima</b> (limite do desconto do vendedor), <b>da tabela</b> (usada no preço de tabela) e <b>máxima</b>. Campo vazio = vale a margem do tipo de cliente, que aparece em cinza.</li>
     <li><b>Confira o preço</b> nas colunas da direita: preço de tabela sem CBS e com CBS em MG e o desconto máximo que resulta da margem mínima. Recalcula na hora, antes de salvar.</li>
     <li><b>Salve</b> com seu nome. Para repetir as mesmas margens nos outros modelos da linha (ex.: todos os Silotull), use "Salvar e aplicar a toda a linha".</li>
@@ -48,7 +48,7 @@
       <datalist id="listaFornSku">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist>
     </details>
     <input id="filtroSku" placeholder="Buscar SKU por código ou nome" autocomplete="off">
-    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label><label title="Itens da tabela de importados que ainda não têm SKU no Fluxis"><input type="radio" name="canalSku" value="sem_sku"> Sem SKU no Fluxis</label><label><input type="radio" name="canalSku" value="sem_anvisa"> Importados sem ANVISA</label></div>
+    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label><label><input type="radio" name="canalSku" value="sem_anvisa"> Importados sem ANVISA</label></div>
     <ul id="listaSku"></ul>
     <p class="exp" id="totSku"></p>
   </section>

@@ -33,7 +33,7 @@
     });
     $("#listaSku").innerHTML = h || "<li>Nenhum SKU encontrado.</li>";
     const imp = PRODUTOS.filter((p) => p.canal === "importado");
-    $("#totSku").textContent = `${vis.length} de ${PRODUTOS.length} itens · ${imp.length} importados (${imp.filter((p) => p.anvisa).length} com ANVISA, ${PRODUTOS.filter((p) => p.sem_sku).length} sem SKU no Fluxis) · ${PRODUTOS.filter((p) => Object.keys(p.margens || {}).length).length} com margem própria`;
+    $("#totSku").textContent = `${vis.length} de ${PRODUTOS.length} itens · ${imp.length} importados (${imp.filter((p) => p.anvisa).length} com ANVISA) · ${PRODUTOS.filter((p) => Object.keys(p.margens || {}).length).length} com margem própria`;
   }
   $("#filtroSku").addEventListener("input", lista);
   document.querySelectorAll("[name=canalSku]").forEach((r) => r.addEventListener("change", lista));
