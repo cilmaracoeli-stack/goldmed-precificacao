@@ -147,6 +147,7 @@ VALIDADAS = [
     "Alíquota da CBS 2027: 10,40% (referência do Senado)",
     "CBS na base do ICMS e do DIFAL",
     "Membracel isento de ICMS em todo o território nacional (Convênio ICMS 01/99), confirmado pela Cilmara",
+    "Regime especial: sai da base da CBS o ICMS destacado (18% em MG, 4% fora), não o efetivo de 14%",
     "ICMS e DIFAL fora da base da CBS (LC 214, art. 12, § 2º, V; conferido na NF-e da Vuelo)",
     "Redutor de compras governamentais 2027",
     "MVA padrão de 65,83% (MVA por NCM)",
