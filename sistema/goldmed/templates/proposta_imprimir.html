@@ -1,0 +1,104 @@
+{%- macro brl(v) -%}{{ "{:,.2f}".format(v or 0).replace(",", "X").replace(".", ",").replace("X", ".") }}{%- endmacro -%}
+{%- macro pc(v) -%}{{ ("%.2f"|format((v or 0)*100)).rstrip("0").rstrip(".").replace(".", ",") }}%{%- endmacro -%}
+{%- macro qt(v) -%}{{ ("{:,.0f}".format(v) if v == v|int else "{:,.2f}".format(v)).replace(",", "X").replace(".", ",").replace("X", ".") }}{%- endmacro -%}
+{%- set exon = d.tipo == "licitacao_exon" or (r.totais.com_icms is defined) -%}
+{%- set tem_cbs = r.totais.cbs_rs > 0.004 -%}
+{%- set meses = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"] -%}
+{%- set dt = (d.data or "2026-01-01").split("-") -%}
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta {{ d.numero }} · GoldMed</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #222; font-size: 11px; margin: 0; }
+  .folha { max-width: 190mm; margin: 0 auto; padding: 12px; }
+  .topo { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #ED3237; padding-bottom: 8px; }
+  .topo img { height: 54px; }
+  .topo .num { text-align: right; color: #737477; }
+  .dest { margin: 14px 0 6px; white-space: pre-line; font-weight: bold; }
+  h1 { text-align: center; font-size: 16px; letter-spacing: .5px; margin: 14px 0 8px; }
+  .intro { text-align: justify; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #737477; color: #fff; font-size: 10px; padding: 5px 4px; text-align: center; }
+  td { border-bottom: 1px solid #ccc; padding: 5px 4px; vertical-align: top; }
+  td.n { text-align: right; white-space: nowrap; }
+  td.c { text-align: center; }
+  .ed { font-weight: bold; }
+  .of { color: #333; }
+  .imp { color: #737477; font-size: 9px; margin-top: 3px; }
+  tfoot td { font-weight: bold; border-top: 2px solid #737477; border-bottom: none; }
+  .quadro { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #bbb; margin-top: 10px; }
+  .quadro div { padding: 5px 6px; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+  .quadro span { display: block; font-size: 9px; color: #737477; text-transform: uppercase; }
+  .quadro b { font-size: 12px; }
+  .quadro .tot { background: #fdecec; }
+  .cond { margin-top: 14px; line-height: 1.6; }
+  .cond b { color: #ED3237; }
+  .obs { white-space: pre-line; }
+  .assin { margin-top: 36px; text-align: center; }
+  .assin .linha { border-top: 1px solid #222; width: 60%; margin: 40px auto 4px; }
+  .rodape { margin-top: 20px; border-top: 1px solid #ccc; padding-top: 6px; font-size: 9px; color: #737477; text-align: center; }
+  .barra { background: #f4f4f4; padding: 8px; text-align: center; }
+  .barra button { background: #ED3237; color: #fff; border: 0; padding: 8px 16px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+  @media print { .barra { display: none; } .folha { padding: 0; } tr { page-break-inside: avoid; } }
+</style></head>
+<body>
+<div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button> <small>No destino da impressão, escolha "Salvar como PDF".</small></div>
+<div class="folha">
+  <div class="topo"><img src="/static/logo-goldmed.png" alt="GoldMed Import"><div class="num">Proposta nº <b>{{ d.numero }}</b><br>{{ tipos.get(d.tipo, d.tipo) }}{% if d.pedido_fluxis %}<br>Pedido nº {{ d.pedido_fluxis }}{% endif %}</div></div>
+  <div class="dest">À
+{% if d.destinatario_texto %}{{ d.destinatario_texto }}{% elif r.cliente %}{{ r.cliente.razao_social }}
+CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% endif %}</div>
+  <h1>PROPOSTA COMERCIAL</h1>
+  <p class="intro">A empresa <b>{{ empresa.razao_social }}</b>, inscrita no CNPJ nº {{ empresa.cnpj }}, situada à {{ empresa.endereco }}, apresenta sua <b>PROPOSTA COMERCIAL</b>{% if d.processo %} para o(a) <b>{{ d.processo }}</b>{% endif %}:</p>
+  <table>
+    <thead><tr>
+      <th>Item</th><th>Quant.</th><th>Unid.</th><th>Produto</th>
+      {% if exon %}<th>Valor unit. com ICMS</th><th>Valor unit. sem ICMS</th>{% else %}<th>Valor unit.{% if tem_cbs %} sem CBS{% endif %}</th>{% endif %}
+      {% if tem_cbs %}<th>CBS unit.</th>{% endif %}
+      {% if exon %}<th>Valor total com ICMS</th><th>Valor total sem ICMS</th>{% endif %}
+      <th>Valor total{% if tem_cbs %} com CBS{% endif %}</th>
+    </tr></thead>
+    <tbody>
+    {% for l in r.linhas if not l.erro %}
+      <tr>
+        <td class="c">{{ loop.index }}</td><td class="c">{{ qt(l.qtd) }}</td><td class="c">{{ l.un }}</td>
+        <td>{% if l.descricao_edital %}<div class="ed">{{ l.descricao_edital }}</div>{% endif %}
+          <div class="of">{% if l.descricao_edital %}Oferecemos: {% endif %}{{ l.descricao }}{% if l.marca %} · Marca: {{ l.marca }}{% endif %}{% if l.anvisa and l.anvisa not in (l.descricao or "").replace(".", "").replace(" ", "") %} · Registro ANVISA: {{ l.anvisa }}{% endif %} · Cód. {{ l.codigo }}</div>
+          <div class="imp">Impostos da linha: ICMS {{ pc(l.icms_pct) }}{% if l.icms_rs %} (R$ {{ brl(l.icms_rs * l.qtd) }}){% endif %}{% if l.exon %} desonerado R$ {{ brl(l.exon.desonerado * l.qtd) }}{% endif %}{% if l.difal_pct %} · DIFAL {{ pc(l.difal_pct) }} (R$ {{ brl(l.difal_rs * l.qtd) }}){% endif %} · CBS {{ pc(l.cbs_pct) }} (R$ {{ brl(l.cbs_rs * l.qtd) }}){% if l.ibs_rs %} · IBS R$ {{ brl(l.ibs_rs * l.qtd) }}{% endif %}{% if l.st_rs %} · ICMS-ST R$ {{ brl(l.st_rs * l.qtd) }}{% endif %}</div></td>
+        {% if exon %}<td class="n">R$ {{ brl(l.exon.com_icms if l.exon else l.preco) }}</td>{% endif %}
+        <td class="n">R$ {{ brl(l.preco) }}</td>
+        {% if tem_cbs %}<td class="n">R$ {{ brl(l.cbs_rs) }}</td>{% endif %}
+        {% if exon %}<td class="n">R$ {{ brl(l.tot.com_icms if l.exon else l.tot.preco) }}</td><td class="n">R$ {{ brl(l.tot.preco) }}</td>{% endif %}
+        <td class="n"><b>R$ {{ brl(l.tot.total_un) }}</b></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="quadro">
+    {% if exon %}<div><span>Total com ICMS</span><b>R$ {{ brl(r.totais.com_icms) }}</b></div><div><span>ICMS desonerado</span><b>R$ {{ brl(r.totais.desonerado) }}</b></div>{% endif %}
+    <div><span>Valor dos produtos{% if exon %} sem ICMS{% endif %}</span><b>R$ {{ brl(r.totais.preco) }}</b></div>
+    <div><span>Base de cálculo CBS</span><b>R$ {{ brl(r.totais.base_cbs) }}</b></div>
+    <div><span>CBS</span><b>R$ {{ brl(r.totais.cbs_rs) }}</b></div>
+    {% if r.totais.ibs_rs %}<div><span>IBS</span><b>R$ {{ brl(r.totais.ibs_rs) }}</b></div>{% endif %}
+    {% if r.totais.difal_rs %}<div><span>DIFAL (incluso)</span><b>R$ {{ brl(r.totais.difal_rs) }}</b></div>{% endif %}
+    {% if r.totais.st_rs %}<div><span>ICMS-ST</span><b>R$ {{ brl(r.totais.st_rs) }}</b></div>{% endif %}
+    <div class="tot"><span>Valor total da proposta</span><b>R$ {{ brl(r.totais.total_un) }}</b></div>
+  </div>
+  <div class="cond">
+    {% set c = d.condicoes or {} %}
+    {% if c.pagamento %}<div><b>Condições de pagamento:</b> {{ c.pagamento }}</div>{% endif %}
+    {% if c.entrega %}<div><b>Prazo de entrega:</b> {{ c.entrega }}</div>{% endif %}
+    {% if c.validade %}<div><b>Validade da proposta:</b> {{ c.validade }}{% if validade_ate %} (até {{ validade_ate.split("-")|reverse|join("/") }}){% endif %}</div>{% endif %}
+    {% if r.frete and r.frete.distribuidor %}<div><b>Pedido mínimo para frete CIF:</b> R$ {{ brl(r.frete.limite) }} (valor da mercadoria, sem a CBS){% if r.frete.modalidade == "FOB" %}. Este pedido: frete FOB (por conta do cliente){% endif %}.</div>
+    {% elif r.pedido_minimo %}<div><b>Pedido mínimo com frete incluso:</b> R$ {{ brl(r.pedido_minimo) }}</div>{% endif %}
+    {% if c.observacoes %}<div class="obs"><b>Observações:</b> {{ c.observacoes }}</div>{% endif %}
+    <div><b>Dados bancários:</b> {{ empresa.banco }}{% if empresa.pix %} · Chave PIX: {{ empresa.pix }}{% endif %}</div>
+  </div>
+  <p style="margin-top:16px">{{ empresa.cidade }}, {{ dt[2]|int }} de {{ meses[dt[1]|int - 1] }} de {{ dt[0] }}.</p>
+  <div class="assin"><div class="linha"></div>
+    <b>{{ ass.nome }}</b>{% if ass.cargo %} – {{ ass.cargo }}{% endif %}<br>
+    {% if ass.documento %}{{ ass.documento }}<br>{% endif %}
+    {{ empresa.razao_social }} – CNPJ {{ empresa.cnpj }}</div>
+  <div class="rodape">{{ empresa.razao_social }} · {{ empresa.endereco }} · {{ empresa.telefone }} · {{ empresa.email }} · CNPJ {{ empresa.cnpj }} · IE {{ empresa.ie }}</div>
+</div>
+</body></html>

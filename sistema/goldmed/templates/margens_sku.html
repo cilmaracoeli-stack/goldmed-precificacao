@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Margem por SKU{% endblock %}
+{% block migalha %}Precificação › Margem por SKU{% endblock %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div>
+    <h1>Margem de contribuição por SKU</h1>
+    <p class="sub">Margem diferenciada por produto e tipo de cliente · importados e nacionais · alteração só pelo perfil Diretoria</p>
+  </div>
+  <div class="ferr">
+    <input id="autor" placeholder="Seu nome (obrigatório)">
+    <input id="nota" placeholder="Motivo da alteração" class="largo">
+    {% if pede_senha %}<input id="senha" type="password" placeholder="Senha de margens">{% endif %}
+  </div>
+</div>
+<div id="msg" class="msg oculto" role="status"></div>
+<div id="bloqueio" class="alerta oculto"><span><b>Somente leitura.</b> Só o perfil <b>Diretoria</b> pode alterar margens por SKU. Troque o perfil no alto da tela, se tiver autorização.</span></div>
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Escolha o SKU</b> na lista à esquerda (todos os SKUs da base: importados primeiro, por linha de produto; depois os nacionais). Use a busca para achar pelo código ou pelo nome. SKUs novos entram pelo botão "Importar SKUs novos (FLUXIS)" ou pelo cadastro manual.</li>
+    <li><b>Importados:</b> todos os produtos da tabela de preços de importados (Pharmaplast) estão vinculados, por linha de produto, com o <b>registro ANVISA em destaque</b> e o código do fornecedor. Registro com raiz <b>816060900</b> = importado pela GoldMed, com ICMS no regime especial. Itens da tabela sem código no Fluxis ficam ocultos (relação na planilha Importados_tabela_ANVISA_GoldMed.xlsx); aparecem aqui quando o SKU for cadastrado no Fluxis e importado. A busca aceita o número do registro.</li>
+    <li><b>Preencha só o que for diferente.</b> Para cada tipo de cliente há três margens: <b>mínima</b> (limite do desconto do vendedor), <b>da tabela</b> (usada no preço de tabela) e <b>máxima</b>. Campo vazio = vale a margem do tipo de cliente, que aparece em cinza.</li>
+    <li><b>Confira o preço</b> nas colunas da direita: preço de tabela sem CBS e com CBS em MG e o desconto máximo que resulta da margem mínima. Recalcula na hora, antes de salvar.</li>
+    <li><b>Salve</b> com seu nome. Para repetir as mesmas margens nos outros modelos da linha (ex.: todos os Silotull), use "Salvar e aplicar a toda a linha".</li>
+  </ol>
+  <p>Regras: mínima ≤ tabela ≤ máxima. <b>Pendente:</b> as margens diferenciadas por SKU serão definidas em conjunto com a Teresinha. Até lá, valem as margens do tipo de cliente.</p>
+</details>
+
+<div class="sku-grade">
+  <section class="card sku-lista">
+    <div class="sku-acoes">
+      <label class="sec botao-arquivo" title="Inclui os SKUs novos que aparecerem nas compras. SKUs já cadastrados não mudam.">Importar SKUs novos (FLUXIS)<input type="file" id="arqSkus" accept=".xls,.xml,.json"></label>
+      {{ m.info("No FLUXIS, emita o relatório 'Analítico de NFe' com tipo de nota Entrada e exporte em Excel (.xls). O sistema inclui os SKUs que ainda não estão na lista (só compras de mercadorias) e os fornecedores novos. Também aceita o arquivo de cadastro de SKUs (.json).") }}
+    </div>
+    <details class="novo-sku" id="novoSku"><summary>+ Cadastrar SKU manualmente</summary>
+      <div class="cadforn-novo">
+        <label>Código (igual ao Fluxis)<input id="nsCod"></label>
+        <label class="largo">Descrição<input id="nsDesc"></label>
+        <label>Canal<select id="nsCanal"><option value="importado">Importado direto</option><option value="nacional">Fornecedor nacional</option></select></label>
+        <label>NCM<input id="nsNcm"></label>
+        <label>FOB US$ / NF R$<input id="nsCusto" type="number" step="any"></label>
+        <label>ICMS compra (%)<input id="nsIcms" type="number" step="any" placeholder="só nacional"></label>
+        <label class="largo">Fornecedor<input id="nsForn" list="listaFornSku"></label>
+        <button type="button" class="sec" id="nsSalvar">Cadastrar</button>
+      </div>
+      <datalist id="listaFornSku">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist>
+    </details>
+    <input id="filtroSku" placeholder="Buscar SKU por código ou nome" autocomplete="off">
+    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label><label><input type="radio" name="canalSku" value="sem_anvisa"> Importados sem ANVISA</label></div>
+    <ul id="listaSku"></ul>
+    <p class="exp" id="totSku"></p>
+  </section>
+  <section class="card sku-editor" id="editor">
+    <p class="exp">Escolha um SKU na lista.</p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>let PRODUTOS = {{ produtos|tojson }}; const P = {{ P|tojson }}; const PEDE_SENHA = {{ 'true' if pede_senha else 'false' }};</script>
+<script src="/static/margens.js"></script>
+{% endblock %}
