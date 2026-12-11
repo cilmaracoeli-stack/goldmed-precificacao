@@ -204,6 +204,7 @@ CAMPOS_CADASTRO = {
     "enquadramento": "Enquadramento CBS", "cclass_trib": "cClassTrib", "origem_importada": "Importado por terceiros (ICMS 4% fora de MG)",
     "icms_isento": "Isento de ICMS", "st_sujeito": "Sujeito a ICMS-ST na venda", "mva": "MVA", "anvisa": "Registro ANVISA",
     "codigo_fornecedor": "Código no fornecedor",
+    "obsoleto": "Obsoleto / inativo", "obsoleto_motivo": "Motivo da inativação",
 }
 
 
@@ -230,7 +231,7 @@ def limpar_campos(d, anexos_validos=None):
                 raise ValueError(f"{CAMPOS_CADASTRO[k]} não pode ser negativo.")
             if k == "aliq_icms_compra" and v is not None and v > 0.3:
                 raise ValueError("ICMS na compra: informe em fração ou percentual até 30% (ex.: 4 ou 12).")
-        elif k in ("icms_isento", "st_sujeito"):
+        elif k in ("icms_isento", "st_sujeito", "obsoleto"):
             v = bool(v)
         elif k == "origem_importada":
             v = None if v in (None, "", "auto") else (v in (True, "sim", "true", 1, "1"))

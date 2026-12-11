@@ -72,7 +72,7 @@
     let h = "", g = null;
     linhas.slice(0, mostrar).forEach((l) => {
       if (l.grupo !== g) { g = l.grupo; h += `<tr class="grupo"><td colspan="11">${esc(g || "Sem linha")}</td></tr>`; }
-      const prod = `${esc(l.descricao)}${l.anvisa ? ` <span class="chip anvisa">ANVISA ${esc(l.anvisa)}</span>` : ""}${l.sem_sku ? ' <span class="chip semsku">sem SKU no Fluxis</span>' : ""}`;
+      const prod = `${esc(l.descricao)}${l.anvisa ? ` <span class="chip anvisa">ANVISA ${esc(l.anvisa)}</span>` : ""}${l.sem_sku ? ' <span class="chip semsku">sem SKU no Fluxis</span>' : ""}${l.codigo_fornecedor && !l.anvisa ? ` <span class="chip" title="Código no fornecedor">${esc(l.codigo_fornecedor)}</span>` : ""}`;
       const rz = l.media_2026 && l.preco ? l.preco / l.media_2026.media : null, foraUn = rz != null && (rz > 3 || rz < 1 / 3);
       const med = l.media_2026 ? `${R(l.media_2026.media)}${rz != null ? (foraUn ? ' <small class="un-dif" title="A diferença é grande demais: a venda de 2026 pode ter sido em outra unidade (caixa × unidade). Confira o cadastro do SKU no Fluxis.">unidade diferente?</small>' : ` <small class="${rz >= 1 ? "sobe" : "desce"}">(${rz >= 1 ? "+" : ""}${Pc(rz - 1)})</small>`) : ""}<br><small>${l.media_2026.notas} nota(s) · ${Math.round(l.media_2026.qtd).toLocaleString("pt-BR")} ${esc(l.un || "un")}</small>` : "—";
       const c = ctx.cliente, sim = c && (c.simples === "mei" || c.simples === "sim"), normal = c && (c.simples === "nao" || c.simples === "sim_regular");

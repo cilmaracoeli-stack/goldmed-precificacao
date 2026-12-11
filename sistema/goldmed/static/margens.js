@@ -23,13 +23,13 @@
   function lista() {
     const q = $("#filtroSku").value.trim().toUpperCase();
     const canal = document.querySelector('[name=canalSku]:checked').value;
-    const ok = (p) => canal === "sem_sku" ? p.sem_sku : canal === "sem_anvisa" ? (p.canal === "importado" && !p.anvisa) : (!canal || p.canal === canal);
+    const ok = (p) => canal === "obsoleto" ? p.obsoleto : canal === "sem_sku" ? p.sem_sku : canal === "sem_anvisa" ? (p.canal === "importado" && !p.anvisa) : (!canal || p.canal === canal);
     const vis = PRODUTOS.filter((p) => ok(p) && (!q || [p.codigo, p.descricao, p.grupo, p.anvisa, p.codigo_fornecedor].join(" ").toUpperCase().includes(q)));
     let h = "", g = null;
     vis.forEach((p) => {
       if (p.grupo !== g) { g = p.grupo; h += `<li class="grupo">${esc(g || "Sem linha")}</li>`; }
       const n = Object.keys(p.margens || {}).length;
-      h += `<li class="sku${atual && atual.codigo === p.codigo ? " on" : ""}" data-c="${esc(p.codigo)}"><b>${esc(p.sem_sku ? "sem SKU" : p.codigo)}</b> ${esc(p.descricao)}${p.anvisa ? `<span class="chip anvisa" title="Registro ANVISA">ANVISA ${esc(p.anvisa)}</span>` : (p.canal === "importado" ? `<span class="chip alerta-chip">sem ANVISA</span>` : "")}${p.sem_sku ? `<span class="chip semsku" title="Está na tabela de importados, mas não tem SKU no Fluxis">cadastrar no Fluxis</span>` : ""}${n ? `<span class="chip ok">margem própria · ${n}</span>` : ""}${p.sem_custo ? `<span class="chip alerta-chip">sem custo</span>` : ""}</li>`;
+      h += `<li class="sku${atual && atual.codigo === p.codigo ? " on" : ""}" data-c="${esc(p.codigo)}"><b>${esc(p.sem_sku ? "sem SKU" : p.codigo)}</b> ${esc(p.descricao)}${p.anvisa ? `<span class="chip anvisa" title="Registro ANVISA">ANVISA ${esc(p.anvisa)}</span>` : (p.canal === "importado" ? `<span class="chip alerta-chip">sem ANVISA</span>` : "")}${p.sem_sku ? `<span class="chip semsku" title="Está na tabela de importados, mas não tem SKU no Fluxis">cadastrar no Fluxis</span>` : ""}${n ? `<span class="chip ok">margem própria · ${n}</span>` : ""}${p.sem_custo ? `<span class="chip alerta-chip">sem custo</span>` : ""}${p.obsoleto ? `<span class="chip alerta-chip" title="${esc(p.obsoleto_motivo || "")}">obsoleto</span>` : ""}${p.codigo_fornecedor && p.canal === "nacional" ? `<span class="chip">${esc(p.codigo_fornecedor)}</span>` : ""}</li>`;
     });
     $("#listaSku").innerHTML = h || "<li>Nenhum SKU encontrado.</li>";
     const imp = PRODUTOS.filter((p) => p.canal === "importado");
@@ -55,7 +55,7 @@
         ${p.dimensao ? `<span><span class="rot">Medida</span>${esc(p.dimensao)}${p.cor ? " · " + esc(p.cor) : ""}</span>` : ""}
         <span><span class="rot">ICMS</span>${p.regime_especial || p.anvisa_goldmed ? "regime especial da importação direta" : "conforme parametrização"}</span>
       </div>${p.obs_canal ? `<p class="aviso">${esc(p.obs_canal)}</p>` : ""}${p.sem_sku ? `<p class="aviso">Este item está na tabela de preços de importados, mas <b>não tem SKU no Fluxis</b>. Cadastre no Fluxis; até lá ele aparece aqui com o código provisório ${esc(p.codigo)}. Margens gravadas no código provisório precisarão ser refeitas no SKU definitivo.</p>` : ""}`;
-    let h = `<div class="sku-cab"><h2>${esc(p.sem_sku ? p.codigo_fornecedor : p.codigo)} · ${esc(p.descricao)}</h2>
+    let h = `${p.obsoleto ? `<p class="aviso"><b>Item obsoleto (inativo)</b>${p.obsoleto_motivo ? ": " + esc(p.obsoleto_motivo) : ""}. Não aparece na tabela de preços nem nas propostas. Para reativar, desmarque "Obsoleto / inativo" em Dados do cadastro do produto.</p>` : ""}<div class="sku-cab"><h2>${esc(p.sem_sku ? p.codigo_fornecedor : p.codigo)} · ${esc(p.descricao)}</h2>
       <p class="chips"><span class="chip">${esc(p.grupo || "sem linha")}</span><span class="chip">${p.canal === "importado" ? "Importado direto" : "Fornecedor nacional"}</span><span class="chip">NCM ${esc(p.ncm)}</span>
       ${p.canal === "importado" ? `<span class="chip${p.fob_estimado ? " alerta-chip" : ""}" title="${p.fob_estimado ? "FOB estimado pelo custo da planilha (÷ 7,44). Confirme na próxima fatura do fornecedor." : (p.fob_fonte === "tabela de importados" ? "FOB da tabela de preços de importados (Pharmaplast)" : "FOB da última importação")}">${p.fob_usd == null ? "sem FOB" : `FOB US$ ${p.fob_usd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}${p.fob_estimado ? " · estimado" : ""}${p.fob_fonte === "tabela de importados" ? " · tabela" : ""}${fobT}</span>` : `<span class="chip">NF ${fmtR(p.nf_valor)}</span>`}</p>${reg}</div>`;
     h += cadastroHtml(p);
@@ -101,6 +101,8 @@
         <label class="largo">Enquadramento da CBS${sel("cdEnq", ANEXOS, p.enquadramento || "geral")}</label>
         <label>cClassTrib<input id="cdCcl" value="${esc(v("cclass_trib"))}"><small>da NF ou proposta do fornecedor</small></label>
         <label><span><input type="checkbox" id="cdIsento"${p.icms_isento ? " checked" : ""}> Isento de ICMS (Conv. 01/99)</span></label>
+        <label><span><input type="checkbox" id="cdObs"${p.obsoleto ? " checked" : ""}> <b>Obsoleto / inativo</b></span><small>sai da tabela de preços e das propostas; fica no cadastro e no histórico (desmarque para reativar)</small></label>
+        <label class="largo">Motivo da inativação<input id="cdObsMot" value="${esc(v("obsoleto_motivo"))}" placeholder="ex.: não compramos mais deste fornecedor"></label>
       </div>
       <div class="sku-botoes"><button class="prim grava" id="cdSalvar">Salvar dados do cadastro</button></div>
       <h3>Histórico do cadastro</h3><ul class="hist-cad" id="histCad"><li>…</li></ul></details>`;
@@ -111,7 +113,7 @@
       if (!$("#autor").value.trim()) { msg("Escreva seu nome no alto da tela antes de salvar.", "erro"); $("#autor").focus(); return; }
       const val = (id) => { const e = $(id); return e ? e.value.trim() : undefined; };
       const campos = { descricao: val("#cdDesc"), ncm: val("#cdNcm"), un: val("#cdUn"), fornecedor: val("#cdForn"), codigo_fornecedor: val("#cdCodF"), anvisa: val("#cdAnvisa"),
-        enquadramento: val("#cdEnq"), cclass_trib: val("#cdCcl"), icms_isento: $("#cdIsento").checked };
+        enquadramento: val("#cdEnq"), cclass_trib: val("#cdCcl"), icms_isento: $("#cdIsento").checked, obsoleto: $("#cdObs").checked, obsoleto_motivo: val("#cdObsMot") };
       if (p.canal === "importado") campos.fob_usd = val("#cdFob");
       else { campos.nf_valor = val("#cdNf"); const ic = val("#cdIcms"); campos.aliq_icms_compra = ic === "" ? null : parseFloat(ic.replace(",", ".")) / 100; campos.ipi = val("#cdIpi"); campos.st = val("#cdSt"); campos.origem_importada = val("#cdOrig"); }
       Object.keys(campos).forEach((k) => campos[k] === undefined && delete campos[k]);

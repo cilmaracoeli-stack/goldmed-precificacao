@@ -15,7 +15,7 @@
   // ---------- produtos ----------
   fetch("/api/skus").then((r) => r.json()).then((l) => {
     skus = l;
-    $("#pListaSku").innerHTML = l.filter((p) => !p.sem_sku).map((p) => `<option value="${esc(p.codigo)} · ${esc(p.descricao.slice(0, 90))}">`).join("");
+    $("#pListaSku").innerHTML = l.filter((p) => !p.sem_sku && !p.obsoleto).map((p) => `<option value="${esc(p.codigo)} · ${esc(p.descricao.slice(0, 90))}">`).join("");
   });
   const codDe = (txt) => String(txt || "").split("·")[0].trim();
 

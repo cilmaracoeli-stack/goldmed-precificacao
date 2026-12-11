@@ -48,7 +48,7 @@
       <datalist id="listaFornSku">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist>
     </details>
     <input id="filtroSku" placeholder="Buscar SKU por código ou nome" autocomplete="off">
-    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label><label><input type="radio" name="canalSku" value="sem_anvisa"> Importados sem ANVISA</label></div>
+    <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label><label><input type="radio" name="canalSku" value="sem_anvisa"> Importados sem ANVISA</label><label><input type="radio" name="canalSku" value="obsoleto"> Obsoletos</label></div>
     <ul id="listaSku"></ul>
     <p class="exp" id="totSku"></p>
   </section>

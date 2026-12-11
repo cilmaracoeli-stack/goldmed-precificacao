@@ -575,6 +575,8 @@ async def api_tabela(request: Request):
     q = (c.get("q") or "").strip().upper()
     out = []
     for p in skus.listar():
+        if p.get("obsoleto"):  # item obsoleto/inativo (Cilmara 11/12): fora da tabela e das propostas
+            continue
         if c.get("canal") and p["canal"] != c["canal"]:
             continue
         if c.get("linha") and (p.get("grupo") or "") != c["linha"]:
@@ -585,7 +587,7 @@ async def api_tabela(request: Request):
             continue
         m = med_tipo.get(p["codigo"], {}).get(venda["cliente"])
         lin = {"codigo": p["codigo"], "sem_sku": bool(p.get("sem_sku")), "descricao": p["descricao"], "grupo": p.get("grupo"), "canal": p["canal"],
-               "anvisa": p.get("anvisa"), "un": p.get("un"), "media_2026": m, "media_cliente": med_cli.get(p["codigo"]) if cli else None}
+               "anvisa": p.get("anvisa"), "codigo_fornecedor": p.get("codigo_fornecedor") if p.get("canal") == "nacional" else None, "un": p.get("un"), "media_2026": m, "media_cliente": med_cli.get(p["codigo"]) if cli else None}
         if p.get("sem_custo"):
             lin["erro"] = "sem custo"
         else:

@@ -6,7 +6,8 @@
   const diretoria = () => document.body.dataset.perfil !== "comercial" && document.body.dataset.perfil !== "fiscal";
   const NOMES = Object.fromEntries(CP.anexos.map((a, i) => [a, CP.anexos_nome[i]]));
   let itens = [], prev = null;
-  function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); el._t = setTimeout(() => (el.className = "msg oculto"), 9000); }
+  function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); if (tipo !== "erro") el._t = setTimeout(() => (el.className = "msg oculto"), 9000); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  function marcaForn(falta) { $("#cForn").classList.toggle("campo-falta", falta); $("#cFornFalta").classList.toggle("oculto", !falta); }
   const fmtV = (k, v) => v == null || v === "" ? "—" : ["nf_valor", "ipi", "st"].includes(k) ? R(v) : k === "aliq_icms_compra" ? Pc(v) : k === "enquadramento" ? (NOMES[v] || v) : esc(v);
 
   async function ler(corpo) {
@@ -20,12 +21,15 @@
     return true;
   }
   async function conferir() {
-    if (!$("#cForn").value.trim()) { msg("Escolha o fornecedor da proposta.", "erro"); $("#cForn").focus(); return; }
+    $("#msg").className = "msg oculto";
     const cola = $("#cCola").value.trim();
     if (cola && cola !== conferir.ultima) { if (!(await ler(cola))) return; conferir.ultima = cola; }
     if (!itens.length) { msg("Cole as linhas da planilha do fornecedor ou envie o arquivo.", "erro"); return; }
     const r = await fetch("/api/compras/previa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fornecedor: $("#cForn").value, itens }) });
-    const d = await r.json(); if (!r.ok) { msg(d.erro, "erro"); return; }
+    const d = await r.json();
+    if (!r.ok) { const falta = !$("#cForn").value.trim(); marcaForn(falta); msg(d.erro, "erro"); if (falta) $("#cForn").focus(); return; }
+    marcaForn(false);
+    if (d.fornecedor_inferido) { $("#cForn").value = d.fornecedor_inferido; msg(`Fornecedor preenchido pelo cadastro dos SKUs colados: ${d.fornecedor_inferido}. Confira antes de gravar.`, "ok"); }
     prev = d; desenhar();
   }
   const ROT = { novo: ["Novo", "ok"], atualiza: ["Atualiza", ""], igual: ["Sem mudança", ""], erro: ["Erro", "alerta-chip"] };

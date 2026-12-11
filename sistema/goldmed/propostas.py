@@ -195,6 +195,9 @@ def calcular_linha(P, venda, entrada, margens):
     if not prod:
         lin["erro"] = "SKU não encontrado no cadastro." if cod else "Escolha o produto."
         return lin
+    if prod.get("obsoleto"):
+        lin["erro"] = "Item obsoleto (inativo): não entra em propostas. A Diretoria pode reativar no cadastro do produto, em Margem por SKU."
+        return lin
     lin.update(descricao=prod["descricao"], anvisa=prod.get("anvisa"), ncm=prod.get("ncm"), canal=prod["canal"], enquadramento=prod.get("enquadramento") or "geral")
     if not lin["marca"]:
         lin["marca"] = "Pharmaplast" if prod.get("anvisa_goldmed") else (prod.get("grupo") or prod.get("fornecedor") or "")

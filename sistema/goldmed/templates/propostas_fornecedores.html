@@ -16,12 +16,12 @@
 <details class="guia" open>
   <summary>Como usar esta tela</summary>
   <ol>
-    <li><b>Escolha o fornecedor</b> e, se tiver, o número, a data e a validade da proposta.</li>
+    <li><b>Escolha o fornecedor</b> (obrigatório; se ficar vazio, o sistema tenta achar pelo cadastro dos SKUs colados e, se não conseguir, a caixa fica vermelha) e, se tiver, o número, a data e a validade da proposta.</li>
     <li><b>Traga os itens:</b> <b>PDF do fornecedor</b> (proposta, pedido ou cotação): clique em "Enviar proposta em PDF" e o sistema lê os itens (código, descrição, unidade, quantidade, preço unitário, ICMS e IPI quando houver, NCM quando vier) e preenche fornecedor (pelo CNPJ), número e validade. Testado com os modelos da Cirúrgica Fernandes, da Vuelo e da Helianto; confira sempre a lista lida. Ou abra a planilha do fornecedor no Excel, selecione as linhas <b>com o cabeçalho</b>, copie e cole no quadro; ou envie o arquivo .xlsx. O sistema reconhece as colunas pelo nome: <b>SKU</b> (código GoldMed/Fluxis, se você souber), <b>código</b> do fornecedor, <b>descrição</b>, <b>NCM</b>, <b>unidade</b>, <b>preço</b> unitário, <b>ICMS %</b>, <b>IPI %</b>, <b>ST</b> (R$ por unidade) e <b>cClassTrib</b> (classificação do IBS/CBS). Sem cabeçalho, use essa mesma ordem.</li>
     <li><b>Clique em "Conferir antes × depois".</b> Cada linha mostra se o item é <b>novo</b>, se <b>atualiza</b> um SKU (achado pelo SKU, pelo código do fornecedor, pela descrição igual ou parecida, sempre do mesmo fornecedor) ou se está <b>igual</b>. Achou o SKU errado ou não achou? Digite o SKU certo na coluna SKU: a linha é refeita na hora. Linhas com "confira" (descrição parecida ou embalagem diferente, ex.: caixa × unidade) vêm desmarcadas. Para cada campo que muda aparece o valor de antes e o de depois, e o preço de tabela de referência (Hospitalar MG e Distribuidor SP) antes e depois.</li>
     <li><b>Tributação nova (CBS):</b> só é aplicada sozinha quando o cClassTrib já foi validado nas notas dos fornecedores: {% for k, v in cclass.items() %}<b>{{ k }}</b> = {{ v[1] }}{% if not loop.last %}; {% endif %}{% endfor %}. Outro código fica "a conferir": escolha o enquadramento na linha, se já souber.</li>
     <li><b>Item novo:</b> informe o SKU do Fluxis na linha. Sem SKU, ele entra com código provisório "NOVO-…" e aparece em Margem por SKU como "cadastrar no Fluxis".</li>
-    <li><b>Desmarque</b> o que não quiser aplicar e clique em <b>Gravar no cadastro</b> com seu nome. O histórico de cada SKU guarda o antes e o depois. Os campos alterados aqui não voltam ao valor antigo quando a base de produtos é recarregada.</li>
+    <li><b>Desmarque</b> o que não quiser aplicar e clique em <b>Gravar no cadastro</b> com seu nome. Só depois de gravar a proposta aparece em "Propostas gravadas", no fim da tela (conferir não grava nada). O histórico de cada SKU guarda o antes e o depois. Os campos alterados aqui não voltam ao valor antigo quando a base de produtos é recarregada.</li>
   </ol>
   <p>Importados diretos (custo em FOB) não são alterados por esta tela: o custo deles vem da tabela de importados e do câmbio.</p>
 </details>
@@ -30,7 +30,8 @@
   <h2 class="cab-sec">1 · Proposta</h2>
   <div class="tp-campos">
     <label class="largo">Fornecedor {{ m.info("Razão social como está no cadastro de fornecedores (o mesmo usado no frete de compra). Fornecedor novo: cadastre em Parâmetros › Fornecedores.") }}
-      <input id="cForn" list="cListaForn" autocomplete="off" placeholder="digite parte do nome"><datalist id="cListaForn">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist></label>
+      <input id="cForn" list="cListaForn" autocomplete="off" placeholder="digite parte do nome"><datalist id="cListaForn">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist>
+      <span id="cFornFalta" class="alerta-txt oculto">Falta escolher o fornecedor: digite parte do nome e escolha na lista.</span></label>
     <label>Nº da proposta<input id="cNum"></label>
     <label>Data<input id="cData" type="date"></label>
     <label>Validade<input id="cVal" placeholder="ex.: 30 dias"></label>

@@ -499,3 +499,51 @@ def test_le_pdf_de_proposta_do_fornecedor():
     assert it["codigo_fornecedor"] == "IVFS.67" and it["un"] == "CX" and it["preco"] == "59,4" and it["icms"] == "4" and it["ipi"] == "0"
     assert it["descricao"] == "CURATIVO TRANSP. IV 6X7CM CX/100 PHARMAPORE"
     assert compras._br("1.400,00") == 1400 and compras._br("0.00") == 0 and compras._br("100") == 100
+
+
+def test_obsoleto_e_caixa_para_unidade(tmp_path, monkeypatch):
+    """Cilmara 11/12: item obsoleto sai da tabela e das propostas; proposta em CX/100 vira preço por unidade."""
+    import json
+    from goldmed import banco, skus, clientes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "o.db"))
+    base = [{"codigo": "2063", "descricao": "CURATIVO TRANSP. IV 6X7CM CX/100 PHARMAPORE", "canal": "nacional", "ncm": "30059090", "un": "Un",
+             "fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "nf_valor": 0.6108, "aliq_icms_compra": 0.04, "enquadramento": "geral", "sem_custo": False},
+            {"codigo": "1132", "descricao": "IVFS657ADV CURATIVO", "canal": "nacional", "ncm": "30059090", "un": "Un", "fornecedor": "NATEK",
+             "nf_valor": 1.26, "aliq_icms_compra": 0.12, "enquadramento": "geral", "sem_custo": False}]
+    (tmp_path / "p.json").write_text(json.dumps(base), encoding="utf-8")
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "p.json"))
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "nao.json"))
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    c.get("/inicio")
+    assert c.post("/api/skus/1132/cadastro", json={"campos": {"obsoleto": True, "obsoleto_motivo": "não compramos mais"}, "autor": "C"}).status_code == 200
+    t = c.post("/api/tabela", json={"modo": "tipo", "tipo": "hospital", "uf": "MG", "q": ""}).json()
+    cods = {l["codigo"] for l in t["linhas"]}
+    assert "1132" not in cods and "2063" in cods
+    r = c.post("/api/propostas/calcular", json={"tipo": "direta", "modo": "tipo", "tipo_cliente": "hospital", "uf": "MG", "itens": [{"codigo": "1132", "qtd": 1}]}).json()
+    assert "obsoleto" in r["linhas"][0]["erro"]
+    pv = c.post("/api/compras/previa", json={"fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "itens": [
+        {"codigo_fornecedor": "IVFS.67", "descricao": "CURATIVO TRANSP. IV 6X7CM CX/100 PHARMAPORE", "un": "CX", "preco": "59,40", "icms": "4"}]}).json()
+    (l,) = pv["linhas"]
+    assert l["sku"] == "2063" and abs(l["campos"]["nf_valor"] - 0.594) < 1e-9 and any("convertido" in a for a in l["avisos"])
+
+
+def test_proposta_fornecedor_sem_fornecedor_usa_o_dos_skus(tmp_path, monkeypatch):
+    """Cilmara 11/12: proposta de teste sem fornecedor não carregava; agora usa o fornecedor do SKU ou avisa o que falta."""
+    import json
+    from goldmed import banco, skus, clientes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "f.db"))
+    base = [{"codigo": "1995", "descricao": "CURATIVO ALGINATO PRATA 10x10", "canal": "nacional", "ncm": "30059090", "un": "Un",
+             "fornecedor": "MISSNER & MISSNER LTDA", "nf_valor": 19.587, "aliq_icms_compra": 0.04, "enquadramento": "geral", "sem_custo": False}]
+    (tmp_path / "p.json").write_text(json.dumps(base), encoding="utf-8")
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "p.json"))
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "nao.json"))
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    r = c.post("/api/compras/previa", json={"fornecedor": "", "itens": [{"sku": "1995", "preco": "18,90"}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["fornecedor_inferido"] == "MISSNER & MISSNER LTDA"
+    r = c.post("/api/compras/previa", json={"fornecedor": "", "itens": [{"descricao": "item qualquer", "preco": "1"}]})
+    assert r.status_code == 400 and "Falta o FORNECEDOR" in r.json()["erro"]

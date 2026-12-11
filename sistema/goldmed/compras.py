@@ -152,7 +152,7 @@ def _achar(prods, forn, d):
         cont = [p for p in do_forn if pal and pal <= set(re.findall(r"[A-Z0-9]{3,}", _alnum_esp(p.get("descricao"))))]
         if len(cont) == 1:
             return cont[0], "todas as palavras da descrição · confira"
-        na = _numeros(ds)
+        na = _numeros(d.get("descricao"))  # do texto original: "5X5,7" precisa virar 5 e 5,7
         nota = []
         for p in do_forn:
             if not na <= _numeros(p.get("descricao")):  # medidas e quantidades precisam bater (7,5x10 ≠ 10x15)
@@ -179,13 +179,25 @@ def _preco_ref(P, prod):
     return out
 
 
+def fornecedor_pelos_skus(prods, itens):
+    """Fornecedor do cadastro dos SKUs colados, se todos forem do mesmo."""
+    achados = {str(prods[str(d.get("sku")).strip()].get("fornecedor") or "").strip()
+               for d in itens if str(d.get("sku") or "").strip() in prods}
+    achados.discard("")
+    return achados.pop() if len(achados) == 1 else None
+
+
 def previa(P, fornecedor, itens):
     """Antes × depois de cada item da proposta, sem gravar nada."""
-    if not (fornecedor or "").strip():
-        raise ValueError("Escolha o fornecedor da proposta.")
     if not itens:
         raise ValueError("Nenhum item na proposta. Cole as linhas da planilha do fornecedor ou envie o arquivo.")
     prods = {p["codigo"]: p for p in banco.listar_produtos()}
+    inferido = None
+    if not (fornecedor or "").strip():
+        fornecedor = inferido = fornecedor_pelos_skus(prods, itens)
+        if not fornecedor:
+            raise ValueError("Falta o FORNECEDOR: escolha na caixa \"Fornecedor\" (digite parte do nome) e clique em Conferir de novo. "
+                             "O sistema só preenche sozinho quando lê o CNPJ no PDF ou quando os SKUs colados já são do mesmo fornecedor no cadastro.")
     anexos = {a["id"]: a["nome"] for a in P["anexos"]}
     out = []
     for i, d in enumerate(itens):
@@ -238,6 +250,25 @@ def previa(P, fornecedor, itens):
         conferir = bool(como and "confira" in como)
         if p is not None and preco and p.get("nf_valor"):
             r = preco / p["nf_valor"]
+            # caixa com N × unidade: "CX/100", "C/100", "CAIXA COM 10" na descrição do fornecedor ou do SKU
+            emb = [int(x) for x in re.findall(r"(?:CX|C|CAIXA COM|CX C)\s*/?\s*(\d{1,4})\b", f"{d.get('descricao') or ''} {p.get('descricao') or ''}".upper())]
+            n = next((e for e in emb if e > 1 and 0.67 <= r / e <= 1.5), None)
+            if n and str(p.get("un") or "").upper().startswith("UN") and str(d.get("un") or "").upper() not in ("UN", "UND", "UNID", ""):
+                avisos.append(f"Preço convertido da embalagem para a unidade do cadastro: R$ {motor._brl(preco)} por {d.get('un')} ÷ {n} = R$ {motor._brl(preco / n)} por {p.get('un')}.")
+                preco = preco / n
+                campos["nf_valor"] = preco
+                if ipi is not None:
+                    campos["ipi"] = round(preco * ipi, 4)
+                try:
+                    limpos = skus.limpar_campos({k: v for k, v in campos.items() if v is not None}, set(anexos))
+                except ValueError as e:
+                    erros.append(str(e))
+                depois = {**p, **limpos}
+                if depois.get("aliq_icms_compra") is not None and depois["aliq_icms_compra"] > 1:
+                    depois["aliq_icms_compra"] /= 100
+                depois["sem_custo"] = depois.get("nf_valor") in (None, 0)
+                mud = [k for k in limpos if p.get(k) != limpos[k] and not (vazio(p.get(k)) and vazio(limpos[k]))]
+                r = 1.0
             if r > 3 or r < 1 / 3:
                 conferir = True
                 avisos.append(f"Unidade diferente? O cadastro está em {p.get('un') or 'un'} a R$ {motor._brl(p['nf_valor'])} e a proposta em "
@@ -252,7 +283,8 @@ def previa(P, fornecedor, itens):
             "enquadramento_atual": (p or {}).get("enquadramento") or ("geral" if p else None),
             "ref_antes": ref_a, "ref_depois": ref_d,
         })
-    return {"linhas": out, "resumo": {s: sum(1 for l in out if l["status"] == s) for s in ("novo", "atualiza", "igual", "erro")}}
+    return {"linhas": out, "fornecedor": fornecedor, "fornecedor_inferido": inferido,
+            "resumo": {s: sum(1 for l in out if l["status"] == s) for s in ("novo", "atualiza", "igual", "erro")}}
 
 
 def aplicar(P, cab, escolhas, autor):
