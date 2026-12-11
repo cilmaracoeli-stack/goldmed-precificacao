@@ -35,6 +35,21 @@ CONDICOES_PADRAO = {
     "observacoes": "Não fracionamos nossas embalagens.",
 }
 
+# distribuidor (Revenda Atacadista), Cilmara 11/12: prazo até 60 dias com análise de crédito, parcela mínima R$ 1.000
+CONDICOES_DISTRIBUIDOR = {
+    "pagamento": "Prazo de até 60 (sessenta) dias, mediante análise de crédito. Parcela não inferior a R$ 1.000,00.",
+}
+
+
+def assinatura(P, dados, emp):
+    """Quem assina a proposta: o representante/vendedor escolhido (Cilmara 11/12) ou, sem ele, o assinante da empresa."""
+    nome = (dados.get("vendedor_nome") or "").strip()
+    if not nome or nome.lower() == (emp.get("assinante") or "").strip().lower():
+        return {"nome": emp.get("assinante"), "cargo": emp.get("cargo"), "documento": emp.get("documento_assinante")}
+    pf = perfil_do_vendedor(P, nome)
+    cargo = next((x["nome"] for x in P["comissoes"]["perfis"] if x["id"] == pf), "Representante comercial") if pf else "Representante comercial"
+    return {"nome": nome, "cargo": cargo, "documento": ""}
+
 
 def empresa():
     e = dict(EMPRESA_PADRAO)

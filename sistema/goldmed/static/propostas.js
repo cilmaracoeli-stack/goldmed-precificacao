@@ -71,6 +71,10 @@
       const r = await post("/api/propostas/calcular", corpo()); const d = await r.json();
       if (!r.ok) { msg(d.erro, "erro"); $("#pContexto").innerHTML = `<p class="alerta-txt">${esc(d.erro)}</p>`; return; }
       res = d; contexto(); desenhar();
+      // distribuidor: condição de pagamento própria (prazo até 60 dias, parcela mínima), trocada só se o texto ainda for o padrão
+      const pag = $("#cPag"), dist = d.frete && d.frete.distribuidor;
+      if (dist && pag.value === PR.pag_padrao) pag.value = PR.pag_distribuidor;
+      else if (!dist && pag.value === PR.pag_distribuidor) pag.value = PR.pag_padrao;
     }, 200);
   }
   function linhaHtml(i, e, l) {

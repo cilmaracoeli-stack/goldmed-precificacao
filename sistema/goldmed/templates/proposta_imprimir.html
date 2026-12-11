@@ -89,16 +89,15 @@ CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% 
     {% if c.pagamento %}<div><b>Condições de pagamento:</b> {{ c.pagamento }}</div>{% endif %}
     {% if c.entrega %}<div><b>Prazo de entrega:</b> {{ c.entrega }}</div>{% endif %}
     {% if c.validade %}<div><b>Validade da proposta:</b> {{ c.validade }}{% if validade_ate %} (até {{ validade_ate.split("-")|reverse|join("/") }}){% endif %}</div>{% endif %}
-    {% if r.frete and r.frete.distribuidor %}<div><b>Frete:</b> {{ r.frete.texto }}</div>
+    {% if r.frete and r.frete.distribuidor %}<div><b>Pedido mínimo para frete CIF:</b> R$ {{ brl(r.frete.limite) }} (valor da mercadoria, sem a CBS){% if r.frete.modalidade == "FOB" %}. Este pedido: frete FOB (por conta do cliente){% endif %}.</div>
     {% elif r.pedido_minimo %}<div><b>Pedido mínimo com frete incluso:</b> R$ {{ brl(r.pedido_minimo) }}</div>{% endif %}
-    {% if d.vendedor_nome %}<div><b>Vendedor responsável:</b> {{ d.vendedor_nome }}</div>{% endif %}
     {% if c.observacoes %}<div class="obs"><b>Observações:</b> {{ c.observacoes }}</div>{% endif %}
     <div><b>Dados bancários:</b> {{ empresa.banco }}{% if empresa.pix %} · Chave PIX: {{ empresa.pix }}{% endif %}</div>
   </div>
   <p style="margin-top:16px">{{ empresa.cidade }}, {{ dt[2]|int }} de {{ meses[dt[1]|int - 1] }} de {{ dt[0] }}.</p>
   <div class="assin"><div class="linha"></div>
-    <b>{{ empresa.assinante }}</b>{% if empresa.cargo %} – {{ empresa.cargo }}{% endif %}<br>
-    {% if empresa.documento_assinante %}{{ empresa.documento_assinante }}<br>{% endif %}
+    <b>{{ ass.nome }}</b>{% if ass.cargo %} – {{ ass.cargo }}{% endif %}<br>
+    {% if ass.documento %}{{ ass.documento }}<br>{% endif %}
     {{ empresa.razao_social }} – CNPJ {{ empresa.cnpj }}</div>
   <div class="rodape">{{ empresa.razao_social }} · {{ empresa.endereco }} · {{ empresa.telefone }} · {{ empresa.email }} · CNPJ {{ empresa.cnpj }} · IE {{ empresa.ie }}</div>
 </div>

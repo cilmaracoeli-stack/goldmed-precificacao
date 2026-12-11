@@ -536,6 +536,7 @@ def tela_propostas(request: Request):
     P = v["dados"]
     return tpl.TemplateResponse(request, "propostas.html", {"pagina": "propostas", "v": v, "P": P, "ufs": [u["uf"] for u in P["ufs"]],
                                                            "tipos_proposta": propostas.TIPOS, "condicoes": propostas.CONDICOES_PADRAO,
+                                                           "cond_distribuidor": propostas.CONDICOES_DISTRIBUIDOR,
                                                            "empresa": propostas.empresa(), "textos": ajuda.CAMPOS, "validar": set(),
                                                            "vendedores": propostas.lista_vendedores(P), **_ctx_cli(P)})
 
@@ -595,4 +596,5 @@ def tela_proposta_imprimir(request: Request, pid: int):
                             '<p>Há item com preço abaixo do mínimo. Corrija o preço na tela Propostas de venda e salve de novo.</p><ul>'
                             + "".join(f"<li>{m}</li>" for m in motivos) + '</ul><p><a href="/propostas">Voltar para Propostas de venda</a></p></body>', status_code=409)
     return tpl.TemplateResponse(request, "proposta_imprimir.html", {"d": d, "r": d.get("calculo") or r, "empresa": propostas.empresa(),
+                                                                    "ass": propostas.assinatura(P, d, propostas.empresa()),
                                                                     "tipos": propostas.TIPOS, "validade_ate": propostas.validade_ate(d)})

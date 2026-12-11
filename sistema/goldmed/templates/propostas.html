@@ -20,7 +20,7 @@
   <summary>Como usar esta tela</summary>
   <ol>
     <li><b>Escolha o tipo de proposta.</b> <b>Proposta direta</b>: venda para hospital, clínica, revenda ou pessoa física, com a margem do tipo de cliente. <b>Licitação</b>: usa a margem, a comissão e o prêmio de risco (CAPAG) de licitação. <b>Licitação com ICMS exonerado</b>: só órgão estadual de MG (administração direta, autarquias e fundações estaduais); mostra o valor com ICMS, o ICMS desonerado (18%) e o valor sem ICMS, como na proposta da FHEMIG.</li>
-    <li><b>Escolha o cliente</b> pelo CNPJ (o sistema usa a UF, o tipo e as marcações do cadastro: órgão público com redutor, CEBAS, ICMS exonerado, Simples) ou, se ele não estiver cadastrado, pelo tipo de cliente e a UF. Em licitação, preencha o número do processo e o órgão. <b>Vendedor responsável</b>: na Diretoria, escolha o representante ou vendedor externo na lista (os nomes vêm de Parâmetros &gt; Comissão); no usuário Comercial a proposta fica no nome de quem a faz. <b>Distribuidor</b> (Revenda Atacadista): frete CIF só quando a mercadoria, sem a CBS, passa de R$ 5.000; até esse valor o frete é FOB (por conta do cliente) e a proposta diz isso.</li>
+    <li><b>Escolha o cliente</b> pelo CNPJ (o sistema usa a UF, o tipo e as marcações do cadastro: órgão público com redutor, CEBAS, ICMS exonerado, Simples) ou, se ele não estiver cadastrado, pelo tipo de cliente e a UF. Em licitação, preencha o número do processo e o órgão. <b>Vendedor responsável</b>: na Diretoria, escolha o representante ou vendedor externo na lista (os nomes vêm de Parâmetros &gt; Comissão); no usuário Comercial a proposta fica no nome de quem a faz. <b>Distribuidor</b> (Revenda Atacadista): frete CIF só quando a mercadoria, sem a CBS, passa de R$ 5.000; até esse valor o frete é FOB (por conta do cliente). A proposta mostra "Pedido mínimo para frete CIF: R$ 5.000,00" e, nas condições de pagamento, "prazo de até 60 dias, mediante análise de crédito; parcela não inferior a R$ 1.000,00" (preenchido sozinho; dá para editar). Com um representante ou vendedor escolhido, a proposta sai assinada no nome dele.</li>
     <li><b>Inclua os itens:</b> digite o SKU ou parte do nome, a quantidade e, se quiser, a descrição do edital e a marca. O preço vem da tabela; você pode digitar outro preço e o sistema mostra a margem que sobra. Abaixo do preço mínimo a linha fica vermelha, com o motivo, e a proposta só pode ser salva como rascunho.</li>
     <li><b>Confira os impostos de cada linha</b>, na mesma ordem da nota fiscal: valor do produto (preço sem CBS), ICMS destacado, <b>DIFAL</b> (consumidor final fora de MG), base da CBS (preço − ICMS − DIFAL), CBS, ST quando houver e total da linha. Embaixo, o quadro "Cálculo do imposto" soma tudo, como na nota.</li>
     <li><b>Revise as condições</b> (pagamento, entrega, validade, observações), escreva seu nome e clique em <b>Salvar proposta</b>. Depois use <b>Imprimir / PDF</b> para gerar o documento que vai para o cliente.</li>
@@ -126,6 +126,6 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>const PR = {{ {"links": links, "tipos": tipos_proposta}|tojson }};</script>
+<script>const PR = {{ {"links": links, "tipos": tipos_proposta, "pag_padrao": condicoes.pagamento, "pag_distribuidor": cond_distribuidor.pagamento}|tojson }};</script>
 <script src="/static/propostas.js"></script>
 {% endblock %}
