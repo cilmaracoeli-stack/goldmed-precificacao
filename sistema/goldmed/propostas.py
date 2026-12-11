@@ -73,7 +73,10 @@ def item_do_produto(p):
             "fornecedor": p.get("fornecedor"), "st": p.get("st")}
 
 
-def pedido_minimo(P, uf):
+def pedido_minimo(P, uf, cliente=None):
+    """Pedido mínimo com frete incluso: o da UF; para distribuidor (Revenda Atacadista) é o valor do frete CIF (R$ 5.000)."""
+    if cliente == "rev_atac":
+        return float(P["venda"].get("cif_distribuidor") or 5000)
     pm = P["venda"].get("pedido_minimo") or {}
     return pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras"))
 
@@ -234,7 +237,7 @@ def calcular(P, c):
         soma["com_icms"] = sum(l["tot"].get("com_icms", 0) for l in ok)
         soma["desonerado"] = sum(l["tot"].get("desonerado", 0) for l in ok)
     soma["mc_pct"] = soma["margem_rs"] / soma["preco"] if soma["preco"] else None
-    pm = pedido_minimo(P, venda["uf"])
+    pm = pedido_minimo(P, venda["uf"], venda.get("cliente"))
     frete = frete_da_proposta(P, venda, soma["preco"] if ok else 0.0, pm)
     if frete["distribuidor"]:
         if ok and frete["modalidade"] == "FOB":

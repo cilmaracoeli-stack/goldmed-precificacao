@@ -518,11 +518,10 @@ async def api_tabela(request: Request):
                 lin["erro"] = str(e)
         out.append(lin)
     uf = venda["uf"]
-    pm = P["venda"].get("pedido_minimo") or {}
     ctx = {"venda": {k: venda.get(k) for k in ("uf", "perfil", "cliente", "ajustes_perfil", "capag", "vendedor")}, "avisos": avisos,
            "perfil_nome": next((x["nome"] for x in P["perfis"] if x["id"] == venda["perfil"]), venda["perfil"]),
            "tipo_nome": next((x["nome"] for x in P["clientes"] if x["id"] == venda["cliente"]), venda["cliente"]),
-           "frete_pct": motor.frete_pct(P, uf), "pedido_minimo": pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras")),
+           "frete_pct": motor.frete_pct(P, uf), "pedido_minimo": propostas.pedido_minimo(P, uf, venda.get("cliente")),
            "cliente": clientes.resumo(cli) if cli else None}
     if cli:
         ctx["cliente"]["simples_info"] = clientes.texto_regime(cli.get("simples"))
@@ -595,6 +594,10 @@ def tela_proposta_imprimir(request: Request, pid: int):
                             f'<h2 style="color:#ED3237">Proposta {d.get("numero")} bloqueada para impressão</h2>'
                             '<p>Há item com preço abaixo do mínimo. Corrija o preço na tela Propostas de venda e salve de novo.</p><ul>'
                             + "".join(f"<li>{m}</li>" for m in motivos) + '</ul><p><a href="/propostas">Voltar para Propostas de venda</a></p></body>', status_code=409)
-    return tpl.TemplateResponse(request, "proposta_imprimir.html", {"d": d, "r": d.get("calculo") or r, "empresa": propostas.empresa(),
+    # propostas salvas antes da regra do distribuidor: refaz o frete e o pedido mínimo pelo tipo de cliente gravado
+    v = r.get("venda") or {}
+    r["pedido_minimo"] = propostas.pedido_minimo(P, v.get("uf") or "MG", v.get("cliente"))
+    r["frete"] = propostas.frete_da_proposta(P, v, (r.get("totais") or {}).get("preco") or 0.0, r["pedido_minimo"])
+    return tpl.TemplateResponse(request, "proposta_imprimir.html", {"d": d, "r": r, "empresa": propostas.empresa(),
                                                                     "ass": propostas.assinatura(P, d, propostas.empresa()),
                                                                     "tipos": propostas.TIPOS, "validade_ate": propostas.validade_ate(d)})

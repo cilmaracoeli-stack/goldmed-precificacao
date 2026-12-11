@@ -375,4 +375,7 @@ def test_proposta_vendedor_e_frete_cif_distribuidor(tmp_path, monkeypatch):
     assert "Pedido mínimo para frete CIF" in html and "5.000,00" in html and "frete FOB" in html
     assert "<b>Evandro</b> – Representante comercial" in html and "Cilmara Lage" not in html.split('class="assin"')[1].split("rodape")[0]
     assert "60 (sessenta) dias" in c.get("/propostas").text
+    assert "Pedido mínimo com frete incluso" not in html
+    t = c.post("/api/tabela", json={"modo": "tipo", "tipo": "rev_atac", "uf": "SP", "q": "1108"}).json()
+    assert t["contexto"]["pedido_minimo"] == 5000
     assert 'value="Evandro"' in c.get("/propostas").text  # lista de representantes/externos na Diretoria
