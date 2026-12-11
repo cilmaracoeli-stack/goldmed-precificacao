@@ -49,7 +49,8 @@
       {{ m.campo("federais.cbs_referencia_senado", "CBS · referência do Senado (09/12/2026)", P.federais.cbs_referencia_senado, ajuda="PRS 76/2026: 10,5% = CBS 10,4% + IBS 0,1%") }}
       {{ m.campo("federais.ibs_teste", "IBS de teste 2027", P.federais.ibs_teste) }}
       {{ m.campo("federais.ibs_no_preco", "IBS entra no preço", P.federais.ibs_no_preco, "bool", "Destacar e cobrar o IBS de teste (hoje: não)") }}
-      {{ m.campo("federais.irpj", "IRPJ sobre a receita", P.federais.irpj, ajuda="Mantido no preço por decisão da Cilmara") }}
+      {{ m.campo("federais.irpj_csll_no_preco", "IRPJ e CSLL entram no preço", P.federais.irpj_csll_no_preco, "bool", "Desmarcar só se a Teresinha confirmar o prejuízo fiscal em 2027") }}
+      {{ m.campo("federais.irpj", "IRPJ sobre a receita", P.federais.irpj) }}
       {{ m.campo("federais.csll", "CSLL sobre a receita", P.federais.csll) }}
     </div>
     <h3>Reduções da LC 214/2025 · produtos para saúde</h3>

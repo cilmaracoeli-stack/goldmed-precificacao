@@ -181,3 +181,13 @@ def test_desconto_maximo_pela_margem_minima():
     assert no_min["tabela"]["desconto"] == pytest.approx(no_min["tabela"]["desconto_max"])
     abaixo = motor.compor(P(), it, {**v, "margem": 0.10})
     assert any("abaixo da mínima" in a for a in abaixo["avisos"])
+
+
+def test_irpj_csll_fora_do_preco():
+    it = {"canal": "importado", "fob_usd": 10}
+    v = {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}
+    com = motor.compor(P(), it, v)
+    p = P(); p["federais"]["irpj_csll_no_preco"] = False
+    sem = motor.compor(p, it, v)
+    assert sem["soma_pct"] == pytest.approx(com["soma_pct"] - 0.022)
+    assert sem["preco_sem_cbs"] < com["preco_sem_cbs"] and any("IRPJ e CSLL fora" in a for a in sem["avisos"])

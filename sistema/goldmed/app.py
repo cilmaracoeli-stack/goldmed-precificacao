@@ -100,14 +100,15 @@ CENARIOS = [
 ]
 
 ROTULOS_VALIDAR = {
-    "federais.cbs": "Alíquota da CBS 2027 (11,35% em uso × 10,4% do Senado)",
-    "federais.redutor_compras_gov": "Redutor de compras governamentais 2027",
-    "anexos": "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
-    "federais.cbs_na_base_icms": "CBS na base do ICMS e do DIFAL",
-    "federais.irpj": "IRPJ 1,2% sobre a receita no Lucro Real",
-    "federais.csll": "CSLL 1,0% sobre a receita no Lucro Real",
-    "icms.mva_padrao_mg": "MVA padrão de 65,83% (MVA por NCM)",
+    "federais.irpj_csll_no_preco": "IRPJ 1,2% e CSLL 1,0% no preço: sem previsão de lucro real em 2027, tirar dá competitividade, mas exige comprovar o prejuízo (validar com a Teresinha)",
 }
+VALIDADAS = [
+    "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
+    "Alíquota da CBS 2027 (11,35% em uso × 10,4% do Senado)",
+    "CBS na base do ICMS e do DIFAL",
+    "Redutor de compras governamentais 2027",
+    "MVA padrão de 65,83% (MVA por NCM)",
+]
 
 
 @app.get("/")
@@ -128,7 +129,7 @@ def tela_inicio(request: Request):
     hist = banco.historico(8)
     return tpl.TemplateResponse(request, "inicio.html", {
         "pagina": "inicio", "v": v, "P": P, "cambio_atual": motor.cambio_efetivo(P), "cambios": motor.cambios(P), "fator": motor.fator_importacao(P), "cenarios": cenarios, "historico": hist,
-        "pendencias": [ROTULOS_VALIDAR[k] for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR],
+        "pendencias": [(k, ROTULOS_VALIDAR[k]) for k in sorted(VALIDAR) if k in ROTULOS_VALIDAR], "validadas": VALIDADAS,
         "n_versoes": len(banco.historico(1000)),
     })
 

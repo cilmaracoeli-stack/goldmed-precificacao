@@ -34,6 +34,9 @@ PADROES = {
         "redutor_compras_gov": 0.397,   # LC 214, compras governamentais em 2027 (fontes divergem)
         "redutor_cumulativo": True, # redutor aplicado sobre a alíquota já reduzida pelo anexo
         "cbs_na_base_icms": True,   # contabilidade (07/12): ICMS e DIFAL sobre produto + frete + CBS
+        # IRPJ e CSLL no preço: sem previsão de lucro real em 2027 (taxas bancárias altas). Tirar dá
+        # competitividade, mas se o prejuízo não for comprovado a margem cai. Validar com a Teresinha.
+        "irpj_csll_no_preco": True,
         "irpj": 0.012,
         "csll": 0.010,
         "credito_cbs_nacional": True,   # crédito da compra nacional abate o débito
@@ -148,10 +151,8 @@ PADROES = {
 }
 
 # Itens pendentes de confirmação do contador (aparecem destacados na tela)
-VALIDAR = {
-    "federais.cbs", "federais.redutor_compras_gov", "anexos",
-    "federais.cbs_na_base_icms", "federais.irpj", "federais.csll", "icms.mva_padrao_mg",
-}
+# premissas ainda pendentes de validação (as demais foram validadas pela Cilmara em 10/12/2026)
+VALIDAR = {"federais.irpj_csll_no_preco"}
 
 
 def padroes():

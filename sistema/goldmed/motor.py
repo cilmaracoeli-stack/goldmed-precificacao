@@ -229,6 +229,10 @@ def compor(P, item, venda):
     fator_base_icms = (1 + cbs) if f["cbs_na_base_icms"] else 1.0
 
     # ---------- percentuais sobre o preço sem CBS ----------
+    irpj_csll = f.get("irpj_csll_no_preco", True)
+    if not irpj_csll:
+        avisos.append("IRPJ e CSLL fora do preço: se o prejuízo fiscal de 2027 não for comprovado, a margem cai em "
+                      + f"{(f['irpj'] + f['csll']) * 100:.1f}% da receita.".replace(".", ","))
     cm = P["comissoes"]
     vend = _por_id(cm["perfis"], "id", venda.get("vendedor") or cm["padrao_tabela"])
     com_base = vend["comissao_licitacao"] if lic else vend["comissao"]
@@ -249,8 +253,8 @@ def compor(P, item, venda):
     com = com_para(mc)
     partes = [
         ("icms", "ICMS efetivo" + (" + DIFAL" if difal else "") + (" (base com CBS)" if f["cbs_na_base_icms"] and (icms_ef or difal) else ""), (icms_ef + difal) * fator_base_icms),
-        ("irpj", "IRPJ", f["irpj"]),
-        ("csll", "CSLL", f["csll"]),
+        ("irpj", "IRPJ" if irpj_csll else "IRPJ (fora do preço)", f["irpj"] if irpj_csll else 0.0),
+        ("csll", "CSLL" if irpj_csll else "CSLL (fora do preço)", f["csll"] if irpj_csll else 0.0),
         ("com", f"Comissão · {vend['nome'].lower()}" + (" (licitação)" if lic else "") + (" reduzida com a margem" if com < com_base - 1e-12 else ""), com),
         ("frete", "Frete " + ("MG" if mg else u["reg"]) + (" + adicional do tipo de cliente" if cli["frete_ad"] else ""), frete_pct(P, sigla) + cli["frete_ad"]),
         ("fin", f"Custo financeiro ({prazo} dias)", prazo / 30 * vd["taxa_financeira_mes"]),
