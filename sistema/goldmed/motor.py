@@ -167,7 +167,7 @@ def custo_compra(P, item, enquadramento="geral"):
         ("IPI", ipi, "brl"),
         (f"Frete de compra ({fpct*100:.1f}% · {fregra})".replace(".", ","), frete, "brl"),
         (f"(−) Crédito de ICMS ({aliq*100:.1f}%)".replace(".", ","), -cred_icms, "brl"),
-        ("Custo de entrada", custo, "brl"),
+        ("Custo real de aquisição", custo, "brl"),
     ]
     nota = "CBS destacada na compra (R$ " + _brl(cred_cbs) + ") vira crédito e abate a CBS da venda; não entra no custo."
     if st:

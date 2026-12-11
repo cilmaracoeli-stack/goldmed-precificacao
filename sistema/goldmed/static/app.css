@@ -187,3 +187,10 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 #tabSku input::placeholder{color:#A0A3A8}
 .sku-botoes{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.hist-sku{font-size:12.5px;color:var(--cinza)}
 #tabSku td{white-space:nowrap}#tabSku td.nome{white-space:normal}
+.formula-grande{border:1px solid var(--linha);border-left:4px solid var(--ouro);border-radius:8px;padding:8px 14px;margin:8px 0 10px;background:#fff}
+.f-linha{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.3fr);gap:12px;padding:5px 0;border-bottom:1px dashed var(--linha);font-size:13.5px}.f-linha:last-child{border-bottom:0}
+.f-linha span{color:var(--marinho);font-weight:500}.f-linha em{font-style:normal;color:var(--cinza);font-size:12.5px}
+.f-linha.mais span{padding-left:14px}.f-linha.menos span{padding-left:14px;color:var(--ouro)}.f-linha.total span{font-weight:700}
+.exemplo{border:1px solid var(--linha);border-radius:8px;padding:6px 12px;margin:8px 0}.exemplo summary{font-weight:600;color:var(--marinho);font-size:13px}
+.comparativo td{vertical-align:top;font-size:12.5px;white-space:normal}
+@media (max-width:1279px){.f-linha{grid-template-columns:1fr}}

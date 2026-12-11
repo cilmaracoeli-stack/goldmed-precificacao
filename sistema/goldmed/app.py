@@ -142,13 +142,30 @@ def tela_inicio(request: Request):
     })
 
 
+def _exemplos(P):
+    """Exemplos numéricos da aba Fórmulas, calculados com os parâmetros salvos."""
+    ex = {}
+    casos = {
+        "nac": ({"canal": "nacional", "nf_valor": 100, "aliq_icms_compra": 0.12, "fornecedor": "61418042000131", "ipi": 0, "st_guia": 0},
+                {"uf": "MG", "perfil": "pj_cf", "cliente": "hospital"}, "Nacional da Cirúrgica Fernandes (SP), NF R$ 100, ICMS de compra 12%, venda para hospital em MG"),
+        "imp": ({"canal": "importado", "fob_usd": 10, "enquadramento": "geral"},
+                {"uf": "SP", "perfil": "pj_cf", "cliente": "clinica"}, "Importado direto, FOB US$ 10, venda para clínica em SP (com DIFAL)"),
+    }
+    for k, (item, venda, rot) in casos.items():
+        try:
+            ex[k] = {**motor.compor(P, item, venda), "rotulo": rot}
+        except Exception as e:  # nunca derruba a tela
+            ex[k] = {"erro": str(e), "rotulo": rot}
+    return ex
+
+
 @app.get("/parametros", response_class=HTMLResponse)
 def tela_parametros(request: Request):
     v = _vigente()
     return tpl.TemplateResponse(request, "parametros.html", {
         "pagina": "parametros", "v": v, "P": v["dados"], "padroes": padroes(), "validar": VALIDAR,
         "historico": banco.historico(), 
-        "fator_soma": motor.fator_importacao(v["dados"], "soma"), "fornecedores": fornecedores.listar(),
+        "fator_soma": motor.fator_importacao(v["dados"], "soma"), "fornecedores": fornecedores.listar(), "ex": _exemplos(v["dados"]),
         "cambio_atual": motor.cambio_efetivo(v["dados"]), "cambios": motor.cambios(v["dados"]), "erro_ptax": ESTADO_PTAX["erro"],
         "textos": ajuda.CAMPOS, "abas_ajuda": ajuda.ABAS, "colunas": ajuda.COLUNAS, "colunas_frete": ajuda.COLUNAS_FRETE,
     })

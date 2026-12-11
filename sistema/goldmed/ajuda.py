@@ -58,6 +58,7 @@ ABAS = {
     "s5": ("Para que serve", "A margem de contribuição desejada, a margem mínima (que define o desconto máximo) e o prazo de pagamento de cada tipo de cliente. Em licitação, o prêmio de risco e o prazo dependem da nota CAPAG do órgão (capacidade de pagamento: A é a melhor, D a pior)."),
     "s6": ("Para que serve", "Diz ao sistema como tratar cada tipo de destinatário da nota. Marque o que vale para cada perfil. Ex.: órgão público tem redutor de compras governamentais e Anexo XII zero."),
     "s7": ("Para que serve", "Alíquotas de ICMS de cada estado, usadas no DIFAL. Só altere quando o estado mudar a lei. A coluna 'Interestadual' é a alíquota de MG para aquele estado."),
+    "s9": ("Para que serve", "Mostra, em um só lugar, as fórmulas que o sistema usa: do preço de compra ao custo real de aquisição dos produtos nacionais, e do custo ao preço de venda dos nacionais e importados. Os exemplos são calculados com os parâmetros salvos. A compra do importado direto não aparece aqui porque é o FOB × câmbio × fator de importação (aba Custo de compra)."),
     "s8": ("Para que serve", "Cada vez que alguém salva os parâmetros, o sistema guarda uma versão com data, nome e o que mudou."),
 }
 

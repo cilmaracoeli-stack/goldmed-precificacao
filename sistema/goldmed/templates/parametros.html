@@ -37,7 +37,7 @@
   <nav class="abas" id="abas">
     <button data-aba="s1" class="on">CBS e federais</button><button data-aba="s2">ICMS</button><button data-aba="s3">Custo de compra</button>
     <button data-aba="s4">Despesas e frete</button><button data-aba="s5">Tipos de cliente</button><button data-aba="s6">Destinatário</button>
-    <button data-aba="s7">ICMS por UF</button><button data-aba="s8">Histórico</button>
+    <button data-aba="s7">ICMS por UF</button><button data-aba="s9">Fórmulas</button><button data-aba="s8">Histórico</button>
     <span class="mudancas" id="mudancas"></span>
     <button type="button" class="ver-teste" onclick="document.getElementById('teste').scrollIntoView({behavior:'smooth'})" title="Nesta largura de tela o teste fica abaixo dos parâmetros">Ver teste da composição ↓</button>
   </nav>
@@ -314,6 +314,67 @@
       <td>{{ m.pct("ufs."~i~".inter_nac", u.inter_nac) }}</td><td class="c"><input type="checkbox" data-path="ufs.{{ i }}.base_dupla" data-tipo="bool" {% if u.base_dupla %}checked{% endif %}></td></tr>
       {% endfor %}
     </table>
+  </article>
+
+  <article id="s9" class="card aba-pane" data-aba="s9">
+    <h2><span>9</span> Fórmulas de composição do preço</h2>
+    {{ m.intro("s9") }}
+    {% macro rs(v) -%}R$ {{ '{:,.2f}'.format(v).replace(',','X').replace('.',',').replace('X','.') }}{%- endmacro %}
+    {% macro pp(v) -%}{{ '%.2f'|format(v*100)|replace('.',',') }}%{%- endmacro %}
+
+    <h3>A · Compra de produto nacional: do preço do fornecedor ao custo real de aquisição</h3>
+    <div class="formula-grande">
+      <div class="f-linha"><span>Valor dos produtos na NF do fornecedor</span><em>sem CBS; já com o desconto comercial dado na nota</em></div>
+      <div class="f-linha mais"><span>+ IPI</span><em>{% if P.compra.ipi_no_custo %}entra no custo (não gera crédito){% else %}hoje fora do custo{% endif %}</em></div>
+      <div class="f-linha mais"><span>+ Frete de compra</span><em>% da NF pela regra do fornecedor (aba Custo de compra): Fernandes, Equilibrium e Vuelo 2%; Helianto e Cardinal embutido; Pooltex média Sudeste {{ pp(P.venda.frete_regiao.SE) }}; demais {{ pp(P.compra.frete_compra_nacional) }}</em></div>
+      <div class="f-linha menos"><span>− Crédito de ICMS da compra</span><em>pela origem: MG {{ pp(P.icms.credito_compra_mg) }} · S/SE {{ pp(P.icms.credito_compra_s_se) }} · N/NE/CO/ES {{ pp(P.icms.credito_compra_outras) }} · mercadoria de origem importada {{ pp(P.icms.credito_compra_importado) }}</em></div>
+      <div class="f-linha total"><span>= Custo real de aquisição</span><em>é este valor que entra na fórmula de venda</em></div>
+    </div>
+    <p class="exp"><b>Fora do custo:</b> a CBS destacada na NF de compra (alíquota × (1 − redução do anexo)) vira <b>crédito</b> e abate a CBS a recolher na venda. O ICMS-ST pago por guia avulsa também fica fora do custo e é somado ao preço só nas vendas dentro de MG, sem margem; fora de MG a GoldMed pede a restituição.</p>
+    {% if ex.nac and not ex.nac.erro %}
+    <details class="exemplo" open><summary>Exemplo · {{ ex.nac.rotulo }}</summary>
+      <table class="res">{% for n, val, t in ex.nac.compra.linhas %}<tr class="{{ 'tot' if n.startswith('Custo') else '' }}"><td>{{ n }}</td><td>{{ rs(val) }}</td></tr>{% endfor %}
+      <tr><td>Crédito de CBS da compra (abate a CBS da venda)</td><td>{{ rs(ex.nac.compra.credito_cbs) }}</td></tr></table>
+    </details>{% endif %}
+
+    <h3>B · Preço de venda: produtos nacionais e importados</h3>
+    <div class="formula-grande">
+      <div class="f-linha total"><span>Preço sem CBS = custo ÷ (1 − soma dos percentuais) + ST paga por guia</span><em>ST por guia só para nacional vendido em MG, sem margem</em></div>
+      <div class="f-linha"><span>Soma dos percentuais (fatias do preço sem CBS):</span><em></em></div>
+      <div class="f-linha mais"><span>ICMS efetivo + DIFAL</span><em>{% if P.federais.cbs_na_base_icms %}× (1 + CBS), porque a CBS entra na base do ICMS{% endif %}</em></div>
+      <div class="f-linha mais"><span>IRPJ {{ pp(P.federais.irpj) }} + CSLL {{ pp(P.federais.csll) }}</span><em>{% if P.federais.irpj_csll_no_preco %}no preço (a validar com a Teresinha){% else %}fora do preço{% endif %}</em></div>
+      <div class="f-linha mais"><span>Comissão do perfil de vendedor</span><em>representantes {{ pp(P.comissoes.perfis[0].comissao) }}, internos/externos {{ pp(P.comissoes.perfis[1].comissao) }}, licitação {{ pp(P.comissoes.perfis[0].comissao_licitacao) }}; cai na mesma proporção se a margem cair</em></div>
+      <div class="f-linha mais"><span>Frete de venda da região + adicional do tipo de cliente</span><em>MG {{ pp(P.venda.frete_regiao.MG) }} · SP/RJ/ES {{ pp(P.venda.frete_regiao.SE) }} · Sul {{ pp(P.venda.frete_regiao.S) }} · CO {{ pp(P.venda.frete_regiao.CO) }} · NE {{ pp(P.venda.frete_regiao.NE) }} · Norte {{ pp(P.venda.frete_regiao.N) }}</em></div>
+      <div class="f-linha mais"><span>Custo financeiro = prazo ÷ 30 × {{ pp(P.venda.taxa_financeira_mes) }}</span><em>prazo do tipo de cliente; em licitação, prazo da CAPAG</em></div>
+      <div class="f-linha mais"><span>Prêmio de risco CAPAG</span><em>só em licitação</em></div>
+      <div class="f-linha mais"><span>Outras despesas variáveis {{ pp(P.venda.outras_despesas) }}</span><em></em></div>
+      <div class="f-linha mais"><span>Margem de contribuição</span><em>do SKU (tela Margem por SKU) ou do tipo de cliente</em></div>
+      <div class="f-linha"><span>Por fora do preço:</span><em></em></div>
+      <div class="f-linha mais"><span>+ CBS {{ pp(P.federais.cbs) }} × (1 − redução do anexo)</span><em>zero ou redutor para órgão público e CEBAS, conforme o anexo</em></div>
+      <div class="f-linha mais"><span>+ ICMS-ST da venda</span><em>só importado sujeito à ST, venda em MG para revenda ou PF</em></div>
+      <div class="f-linha total"><span>= Total da nota (o cliente paga)</span><em></em></div>
+    </div>
+    <table class="tab larga comparativo">
+      <thead><tr><th>Item da fórmula</th><th>Nacional (fornecedor)</th><th>Importado direto GoldMed</th></tr></thead>
+      <tr><td class="nome">Custo</td><td>Custo real de aquisição (quadro A)</td><td>FOB US$ × câmbio × fator de importação {{ '%.4f'|format(fator_soma)|replace('.',',') }}</td></tr>
+      <tr><td class="nome">ICMS em MG</td><td>{{ pp(P.icms.mg_destaca) }} destacado e no preço (crédito da compra já saiu do custo)</td><td>destaca {{ pp(P.icms.mg_destaca) }}, preço usa {{ pp(P.icms.mg_efetivo) }} efetivo (regime especial)</td></tr>
+      <tr><td class="nome">ICMS fora de MG</td><td>alíquota interestadual da UF (12% ou 7%)</td><td>destaca {{ pp(P.icms.inter_importado_destaca) }} e usa {{ pp(P.icms.inter_importado_destaca) }} no preço</td></tr>
+      <tr><td class="nome">DIFAL</td><td colspan="2">Consumidor final fora de MG: cobrado na nota da GoldMed (alíquota destino + FCP − interestadual). Revenda: sem DIFAL.</td></tr>
+      <tr><td class="nome">CBS da venda</td><td>pelo anexo do produto (alguns Fernandes, Membracel, Helianto: Anexo IV, 60%)</td><td>alíquota geral {{ pp(P.federais.cbs) }}</td></tr>
+      <tr><td class="nome">Crédito de CBS</td><td>CBS da compra abate a CBS a recolher</td><td>só contábil (já considerado no fator)</td></tr>
+      <tr><td class="nome">ICMS-ST</td><td>guia avulsa: somada ao preço só em MG, fora da margem</td><td>destacada na nota para revenda e PF em MG; PJ consumidor final não paga</td></tr>
+    </table>
+    {% for k in ["nac", "imp"] %}{% set e = ex[k] %}{% if e and not e.erro %}
+    <details class="exemplo"><summary>Exemplo de venda · {{ e.rotulo }}</summary>
+      <table class="res"><tr><td>Custo</td><td></td><td>{{ rs(e.compra.custo) }}</td></tr>
+      {% for p in e.partes %}<tr><td>{{ p.nome }}</td><td>{{ pp(p.pct) }}</td><td>{{ rs(p.rs) }}</td></tr>{% endfor %}
+      <tr class="tot"><td>Soma dos percentuais</td><td>{{ pp(e.soma_pct) }}</td><td></td></tr>
+      <tr class="dest"><td>Preço sem CBS = {{ rs(e.compra.custo) }} ÷ (1 − {{ pp(e.soma_pct) }}){% if e.st_compra_repasse %} + ST {{ rs(e.st_compra_repasse) }}{% endif %}</td><td></td><td>{{ rs(e.preco_sem_cbs) }}</td></tr>
+      <tr><td>CBS por fora</td><td>{{ pp(e.cbs_pct) }}</td><td>{{ rs(e.cbs_rs) }}</td></tr>
+      {% if e.st_venda %}<tr><td>ICMS-ST</td><td></td><td>{{ rs(e.st_venda) }}</td></tr>{% endif %}
+      <tr class="dest"><td>Total da nota</td><td></td><td>{{ rs(e.total_nota) }}</td></tr></table>
+    </details>{% endif %}{% endfor %}
+    <p class="exp">Para simular outro produto ou cliente, use o quadro "Teste da composição". Ele mostra a mesma memória de cálculo.</p>
   </article>
 
   <article id="s8" class="card aba-pane" data-aba="s8">
