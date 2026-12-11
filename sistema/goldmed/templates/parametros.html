@@ -310,7 +310,7 @@
     <table class="tab larga ufs">
       <tr><th>UF</th><th>Região</th><th>Alíquota interna</th><th>FCP</th><th>Interestadual (nacional)</th><th>Base dupla DIFAL {{ m.info(colunas.base_dupla) }}</th></tr>
       {% for u in P.ufs %}{% set i = loop.index0 %}
-      <tr><td class="nome">{{ u.uf }}</td><td>{{ u.reg }}</td><td>{{ m.pct("ufs."~i~".aliq", u.aliq) }}</td><td>{{ m.pct("ufs."~i~".fcp", u.fcp) }}</td>
+      <tr><td class="nome">{{ u.uf }}{% if u.uf in ("AL","RJ") and "fcp_al_rj" in validar %} <em class="tag" title="Confirmar com o Matheus se o FCP incide sobre as NCMs da GoldMed neste estado.">FCP a validar</em>{% endif %}</td><td>{{ u.reg }}</td><td>{{ m.pct("ufs."~i~".aliq", u.aliq) }}</td><td>{{ m.pct("ufs."~i~".fcp", u.fcp) }}</td>
       <td>{{ m.pct("ufs."~i~".inter_nac", u.inter_nac) }}</td><td class="c"><input type="checkbox" data-path="ufs.{{ i }}.base_dupla" data-tipo="bool" {% if u.base_dupla %}checked{% endif %}></td></tr>
       {% endfor %}
     </table>

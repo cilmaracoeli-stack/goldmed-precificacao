@@ -152,7 +152,7 @@ PADROES = {
 
 # Itens pendentes de confirmação do contador (aparecem destacados na tela)
 # premissas ainda pendentes de validação (as demais foram validadas pela Cilmara em 10/12/2026)
-VALIDAR = {"federais.irpj_csll_no_preco", "clientes"}
+VALIDAR = {"federais.irpj_csll_no_preco", "clientes", "fcp_al_rj"}
 
 
 def padroes():
