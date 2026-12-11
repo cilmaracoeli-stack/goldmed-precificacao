@@ -40,21 +40,23 @@
 
 <section class="card">
   <h2 class="cab-sec">2 · Itens {{ m.info("Cole com o cabeçalho. Colunas reconhecidas: SKU, código, descrição, NCM, unidade, preço, ICMS %, IPI %, ST, cClassTrib.") }}</h2>
-  <textarea id="cCola" rows="7" style="width:100%;min-height:130px" placeholder="SKU	Código	Descrição	NCM	UN	Preço unit.	ICMS %	IPI %	cClassTrib&#10;1995	PA0896	CURATIVO ALGINATO DE CALCIO E PRATA 10x10	30059090	Un	20,10	4	0	000001"></textarea>
+  <textarea id="cCola" rows="7" style="width:100%;min-height:130px" placeholder="Quadro vazio: cole aqui as linhas copiadas do Excel do fornecedor (com o cabeçalho) ou use o botão de PDF/planilha abaixo."></textarea>
+  <p class="exp">Exemplo do formato (só exemplo, não é lido): <code>SKU · Código · Descrição · NCM · UN · Preço unit. · ICMS % · IPI % · cClassTrib</code> → <code>1995 · PA0896 · CURATIVO ALGINATO DE CALCIO E PRATA 10x10 · 30059090 · Un · 20,10 · 4 · 0 · 000001</code></p>
   <div class="sku-botoes">
     <label class="sec botao-arquivo">Enviar proposta em PDF ou planilha (.xlsx)<input type="file" id="cArq" accept=".pdf,.xlsx"></label>
     <button type="button" class="prim" id="cConferir">Conferir antes × depois</button>
   </div>
 </section>
 
-<section class="card oculto" id="cRes">
+<section class="card" id="cRes">
   <h2 class="cab-sec">3 · Antes × depois <small class="sub" id="cResumo"></small></h2>
   <div class="tab-rolagem"><table class="tab larga" id="cTab"><thead><tr>
     <th>Aplicar</th><th>#</th><th>Situação</th><th>SKU</th><th>Produto</th><th>O que muda (antes → depois)</th><th>Tributação CBS</th>
     <th class="num">Hospitalar MG {{ m.info("Preço de tabela sem CBS para hospital em MG, antes e depois da proposta.") }}</th>
     <th class="num">Distribuidor SP {{ m.info("Preço de tabela sem CBS para distribuidor em SP, antes e depois da proposta.") }}</th>
-  </tr></thead><tbody></tbody></table></div>
-  <div class="sku-botoes"><input id="cNota" class="largo" placeholder="Observação (opcional)"><button type="button" class="prim" id="cGravar">Gravar no cadastro</button></div>
+  </tr></thead><tbody><tr><td colspan="9" class="exp">Nenhum item conferido ainda. Preencha os passos 1 e 2 e clique em <b>Conferir antes × depois</b>: os itens aparecem aqui e o botão Gravar é liberado.</td></tr></tbody></table></div>
+  <div class="sku-botoes"><input id="cNota" class="largo" placeholder="Observação (opcional)"><button type="button" class="prim" id="cGravar" disabled>Gravar no cadastro</button></div>
+  <p class="exp" id="cGravarDica">O botão <b>Gravar no cadastro</b> fica liberado depois de "Conferir antes × depois", com o perfil Diretoria e seu nome preenchido no alto da tela. Ao gravar, a proposta entra em "Propostas gravadas" logo abaixo.</p>
 </section>
 
 <details class="card" id="cHistBox">

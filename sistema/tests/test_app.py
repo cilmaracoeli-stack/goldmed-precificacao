@@ -547,3 +547,5 @@ def test_proposta_fornecedor_sem_fornecedor_usa_o_dos_skus(tmp_path, monkeypatch
     assert r.json()["fornecedor_inferido"] == "MISSNER & MISSNER LTDA"
     r = c.post("/api/compras/previa", json={"fornecedor": "", "itens": [{"descricao": "item qualquer", "preco": "1"}]})
     assert r.status_code == 400 and "Falta o FORNECEDOR" in r.json()["erro"]
+    r = c.post("/api/compras/previa", json={"fornecedor": "CIRURGICA FERNANDES C.MAT.CIR.HO.SO.LTDA", "itens": [{"sku": "1995", "preco": "20,10"}]}).json()
+    assert r["linhas"][0]["conferir"] and any("outro fornecedor" in a for a in r["linhas"][0]["avisos"])

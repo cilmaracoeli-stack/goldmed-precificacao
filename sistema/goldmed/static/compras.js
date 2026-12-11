@@ -55,7 +55,8 @@
       itens[l.n - 1].sku = inp.value.trim();
       conferir();
     }));
-    $("#cGravar").disabled = !diretoria();
+    $("#cGravar").disabled = !diretoria() || !prev.linhas.length;
+    $("#cRes").scrollIntoView({ block: "start", behavior: "smooth" });
     $("#cBloq").classList.toggle("oculto", diretoria());
   }
   $("#cGravar").addEventListener("click", async () => {

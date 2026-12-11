@@ -273,6 +273,11 @@ def previa(P, fornecedor, itens):
                 conferir = True
                 avisos.append(f"Unidade diferente? O cadastro está em {p.get('un') or 'un'} a R$ {motor._brl(p['nf_valor'])} e a proposta em "
                               f"{d.get('un') or 'un'} a R$ {motor._brl(preco)}. Confira a embalagem antes de aplicar.")
+        fa = str((p or {}).get("fornecedor") or "").strip()
+        if p is not None and fa and _norm(fa) != _norm(fornecedor):
+            conferir = True
+            avisos.append(f"Este SKU está cadastrado com outro fornecedor ({fa}). Se aplicar, o fornecedor do SKU passa a ser "
+                          f"{fornecedor}. Confira o SKU ou o fornecedor da proposta.")
         status = "erro" if erros else ("novo" if p is None else ("atualiza" if mud else "igual"))
         ref_a, ref_d = _preco_ref(P, p) if p else None, (_preco_ref(P, depois) if not erros else None)
         out.append({

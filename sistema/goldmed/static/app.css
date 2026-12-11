@@ -308,3 +308,4 @@ button.travado{opacity:.55;border-style:dashed}
 .hist-cad li{font-size:12.5px;margin:3px 0}
 
 .campo-falta{border:2px solid var(--vermelho,#ED3237)!important;background:#FDECEC}
+button:disabled,button.prim:disabled{background:#C9CACC!important;border-color:#C9CACC!important;color:#fff!important;cursor:not-allowed}
