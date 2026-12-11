@@ -133,11 +133,12 @@ def test_base_local_vincula_importados_e_anvisa_goldmed(tmp_path, monkeypatch):
     # o arquivo da base atualizado (vínculo à tabela de importados) completa o SKU já cadastrado
     base.write_text(json.dumps([{"codigo": "1100", "descricao": "Silo1010 - Silotull", "canal": "importado", "fob_usd": 0.474,
                                  "anvisa": "81606090038", "codigo_fornecedor": "Silo 1010", "linha": "Silotull"},
+                                {"codigo": "1178", "descricao": "DOCETAXEL", "canal": "importado", "fora_da_lista": True},
                                 {"codigo": "PP-SILO7550", "descricao": "Silo 7550 - Silotull", "canal": "importado", "sem_sku": True, "fob_usd": 0.172}]), encoding="utf-8")
     skus.semear()
     ps = {p["codigo"]: p for p in skus.listar()}
     assert ps["1100"]["anvisa"] == "81606090038" and ps["1100"]["fob_usd"] == 0.474
-    assert ps["PP-SILO7550"]["sem_sku"]
+    assert ps["PP-SILO7550"]["sem_sku"] and "1178" not in ps
     # registro com raiz 816060900 = importado GoldMed (regime especial), mesmo se vier como nacional
     assert skus.anvisa_da_descricao("POREPU1020 - rms: 816060090019") == "81606090019"
     assert skus.anvisa_da_descricao("RMS 10150470516") is None

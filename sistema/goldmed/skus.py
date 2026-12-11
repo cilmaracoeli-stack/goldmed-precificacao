@@ -136,7 +136,8 @@ def cadastrar(d):
 
 def listar():
     margens = banco.margens_sku()
-    ps = sorted(banco.listar_produtos(), key=lambda p: (p.get("canal") != "importado", p.get("grupo") or "", bool(p.get("sem_sku")), p["descricao"]))
+    # fora_da_lista: produtos retirados da lista a pedido (ex.: itens Kwality sem ANVISA, 11/12/2026)
+    ps = sorted((p for p in banco.listar_produtos() if not p.get("fora_da_lista")), key=lambda p: (p.get("canal") != "importado", p.get("grupo") or "", bool(p.get("sem_sku")), p["descricao"]))
     for p in ps:
         p["margens"] = margens.get(p["codigo"], {})
     return ps
