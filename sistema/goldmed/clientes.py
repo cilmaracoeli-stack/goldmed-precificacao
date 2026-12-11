@@ -18,6 +18,31 @@ PASTA = os.path.join(os.path.dirname(__file__), "..", "dados")
 BASE_LOCAL = os.environ.get("GOLDMED_CLIENTES", os.path.join(PASTA, "clientes_base.json"))
 VENDAS_LOCAL = os.environ.get("GOLDMED_VENDAS", os.path.join(PASTA, "vendas_2026.json"))
 
+# Regime tributário do cliente (Cilmara 11/12): o Simples tem duas opções desde a reforma (LC 214, art. 41 e LC 123 alterada):
+#  - "sim": Simples Nacional (IBS/CBS pagos dentro do DAS) -> NÃO toma crédito integral; custo dele = total com CBS
+#  - "sim_regular": Simples com opção pelo regime regular do IBS/CBS -> toma crédito integral; custo dele = preço sem CBS
+REGIMES = ("mei", "sim", "sim_regular", "nao", "provavel", "nao_verificado")
+SIMPLES_SEM_CREDITO = ("mei", "sim")          # custo para o cliente = total com CBS
+REGIME_COM_CREDITO = ("nao", "sim_regular")    # custo para o cliente = preço sem CBS
+SIMPLES_TODOS = ("mei", "sim", "sim_regular")
+ROTULO_REGIME = {"mei": "MEI (Simples)", "sim": "Simples Nacional", "sim_regular": "Simples com regime regular de IBS/CBS",
+                 "nao": "Regime normal (Real ou Presumido)", "provavel": "Simples provável (conferir)", "nao_verificado": "Não conferido"}
+
+
+def texto_regime(v):
+    """Explica ao vendedor o efeito do regime do cliente no custo dele (crédito da CBS)."""
+    if v in SIMPLES_SEM_CREDITO:
+        return ("Optante pelo Simples Nacional (IBS/CBS pagos dentro do DAS): não toma o crédito integral da CBS da nossa nota; "
+                "o custo para ele é o total com CBS.")
+    if v == "sim_regular":
+        return ("Simples com regime regular de IBS/CBS: recolhe IBS/CBS fora do DAS e toma o crédito integral da CBS da nossa nota, "
+                "como uma empresa do regime normal; o custo para ele é o preço sem CBS.")
+    if v == "nao":
+        return "Regime normal (Lucro Real ou Presumido): toma crédito da CBS; o custo para ele é o preço sem CBS."
+    return ("Regime tributário não conferido: use o botão de conferência do Simples Nacional e veja também as linhas "
+            "\"Regime Regular do IBS\" e \"Regime Regular da CBS\".")
+
+
 LINK_SIMPLES = "https://www8.receita.fazenda.gov.br/simplesnacional/aplicacoes.aspx?id=21"
 LINK_CEBAS = "https://siscebas.saude.gov.br/siscebas/consulta-publica-por-cnpj"
 LINK_SEF_MG = "https://www.fazenda.mg.gov.br/governo/contadoria_geral/relacao_orgaos_entidades_cnpj/"
@@ -104,7 +129,8 @@ def estatisticas():
         "redutor": sum(1 for c in cs if c.get("redutor_gov")),
         "cebas_provavel": sum(1 for c in cs if c.get("cebas_provavel") and not c.get("cebas") and not c.get("cebas_conferido")),
         "cebas": sum(1 for c in cs if c.get("cebas")),
-        "simples": sum(1 for c in cs if c.get("simples") in ("mei", "sim")),
+        "simples": sum(1 for c in cs if c.get("simples") in SIMPLES_TODOS),
+        "simples_regular": sum(1 for c in cs if c.get("simples") == "sim_regular"),
         "isento": sum(1 for c in cs if c.get("isento_icms")),
         "simples_provavel": sum(1 for c in cs if c.get("simples") == "provavel"),
         "a_classificar": sum(1 for c in cs if not c.get("tipo_cliente")),
@@ -127,7 +153,7 @@ def _limpa(d):
             v = None
         if k == "uf":
             v = str(v or "").upper()[:2]
-        if k == "simples" and v not in ("mei", "sim", "nao", "provavel", "nao_verificado"):
+        if k == "simples" and v not in REGIMES:
             v = "nao_verificado"
         if k == "orgao_publico" and v not in ("provavel", "sim", "conferir", "nao"):
             v = "nao"
@@ -175,6 +201,7 @@ def interpretar_consulta(j):
     if j.get("opcao_pelo_mei"):
         s["simples"] = "mei"
     elif j.get("opcao_pelo_simples"):
+        # a consulta pública não informa a opção pelo regime regular do IBS/CBS: fica "Simples" até o vendedor conferir na Receita
         s["simples"] = "sim"
     elif j.get("opcao_pelo_simples") is False:
         s["simples"] = "nao"

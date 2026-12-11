@@ -60,7 +60,7 @@
         ${c.cebas ? `<span class="chip ok" title="${esc(c.cebas_situacao || "")}">CEBAS vigente · CBS zero nos anexos</span>` : c.cebas_provavel && !c.cebas_conferido ? '<span class="chip alerta-chip">Possível CEBAS · conferir</span>' : c.cebas_conferido && c.cebas_situacao ? `<span class="chip" title="${esc(c.cebas_situacao)}">Sem CEBAS vigente</span>` : ""}
         ${c.isento_icms ? '<span class="chip">ICMS exonerado (MG)</span>' : ""}
         <span class="chip">${c.contribuinte ? "Contribuinte do ICMS" : "Não contribuinte (consumidor final)"}</span>
-        <span class="chip${c.simples === "nao_verificado" || c.simples === "provavel" ? " alerta-chip" : ""}">${{ mei: "MEI (Simples)", sim: "Simples Nacional", nao: "Regime normal", provavel: "Simples provável · conferir", nao_verificado: "Regime não conferido" }[c.simples] || ""}</span>
+        <span class="chip${c.simples === "nao_verificado" || c.simples === "provavel" ? " alerta-chip" : ""}">${{ mei: "MEI (Simples)", sim: "Simples Nacional", sim_regular: "Simples · regime regular IBS/CBS", nao: "Regime normal", provavel: "Simples provável · conferir", nao_verificado: "Regime não conferido" }[c.simples] || ""}</span>
         <a class="chip link" href="/clientes?cnpj=${esc(c.cnpj)}">Abrir cadastro e conferências →</a></p>
         <p class="exp">${esc(c.simples_info)}</p></div>`;
     }
@@ -75,8 +75,8 @@
       const prod = `${esc(l.descricao)}${l.anvisa ? ` <span class="chip anvisa">ANVISA ${esc(l.anvisa)}</span>` : ""}${l.sem_sku ? ' <span class="chip semsku">sem SKU no Fluxis</span>' : ""}`;
       const rz = l.media_2026 && l.preco ? l.preco / l.media_2026.media : null, foraUn = rz != null && (rz > 3 || rz < 1 / 3);
       const med = l.media_2026 ? `${R(l.media_2026.media)}${rz != null ? (foraUn ? ' <small class="un-dif" title="A diferença é grande demais: a venda de 2026 pode ter sido em outra unidade (caixa × unidade). Confira o cadastro do SKU no Fluxis.">unidade diferente?</small>' : ` <small class="${rz >= 1 ? "sobe" : "desce"}">(${rz >= 1 ? "+" : ""}${Pc(rz - 1)})</small>`) : ""}<br><small>${l.media_2026.notas} nota(s) · ${Math.round(l.media_2026.qtd).toLocaleString("pt-BR")} ${esc(l.un || "un")}</small>` : "—";
-      const c = ctx.cliente, sim = c && (c.simples === "mei" || c.simples === "sim"), normal = c && c.simples === "nao";
-      const ce = !c || l.erro ? "" : sim ? `${R(l.total)}<br><small>Simples: sem crédito de CBS</small>` : normal ? `${R(l.preco)}<br><small>regime normal: credita a CBS</small>` : `<small class="un-dif">conferir regime</small><br><small>${R(l.preco)} ou ${R(l.total)}</small>`;
+      const c = ctx.cliente, sim = c && (c.simples === "mei" || c.simples === "sim"), normal = c && (c.simples === "nao" || c.simples === "sim_regular");
+      const ce = !c || l.erro ? "" : sim ? `${R(l.total)}<br><small>Simples: sem crédito de CBS</small>` : normal ? `${R(l.preco)}<br><small>${c.simples === "sim_regular" ? "Simples regime regular" : "regime normal"}: credita a CBS</small>` : `<small class="un-dif">conferir regime</small><br><small>${R(l.preco)} ou ${R(l.total)}</small>`;
       const mc = l.media_cliente ? `${R(l.media_cliente.media)}<br><small>última ${esc(l.media_cliente.ultima.split("-").reverse().join("/"))}</small>` : "—";
       if (l.erro) {
         h += `<tr><td>${esc(l.sem_sku ? "—" : l.codigo)}</td><td>${prod}</td><td colspan="6" class="sem">${esc(l.erro === "sem custo" ? "Sem custo de compra no cadastro: informe o FOB ou o valor da NF em Margem por SKU." : l.erro)}</td><td class="num">${med}</td><td class="num so-cnpj-col"></td><td class="num so-cnpj-col">${mc}</td></tr>`;

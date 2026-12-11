@@ -16,7 +16,7 @@
   <summary>Como usar esta tela</summary>
   <ol>
     <li><b>Busque o cliente</b> pelo CNPJ ou pelo nome, ou use os filtros da análise da base (órgãos públicos, possíveis CEBAS, Simples, sem tipo).</li>
-    <li><b>Confira nos sites oficiais</b> com os botões do cadastro: <b>Simples Nacional</b> (Receita), <b>CEBAS</b> (SISCEBAS) e comprovante do CNPJ. O botão "Buscar dados públicos" preenche razão social, UF, natureza jurídica e opção pelo Simples a partir dos dados abertos da Receita.</li>
+    <li><b>Confira nos sites oficiais</b> com os botões do cadastro: <b>Simples Nacional</b> (Receita), <b>CEBAS</b> (SISCEBAS) e comprovante do CNPJ. O botão "Buscar dados públicos" preenche razão social, UF, natureza jurídica e opção pelo Simples a partir dos dados abertos da Receita. Os dados abertos não dizem se o Simples optou pelo <b>regime regular de IBS/CBS</b>: confira no site da Receita (linhas "Regime Regular do IBS" e "Regime Regular da CBS") e, se aparecer "Optante", escolha "Simples com regime regular de IBS/CBS".</li>
     <li><b>Marque as caixas</b> que mudam o preço: <b>órgão público com redutor de compras governamentais</b> (CBS ajustada, inclusive nos anexos), <b>CEBAS</b> (CBS zero nos produtos dos anexos) e <b>ICMS exonerado</b> (só MG). Escolha o <b>tipo de cliente</b>, que define a margem.</li>
     <li><b>Salve com seu nome.</b> O histórico mostra quem conferiu e quando. A tabela de preços por CNPJ passa a usar o cadastro na hora.</li>
   </ol>
@@ -31,7 +31,7 @@
   <button class="card est" data-f="cebas_ok">{{ est.cebas }}<span>CEBAS vigente (lista SISCEBAS)</span></button>
   <button class="card est" data-f="cebas">{{ est.cebas_provavel }}<span>possíveis CEBAS a conferir</span></button>
   <button class="card est" data-f="isento">{{ est.isento }}<span>órgãos estaduais MG · ICMS isento</span></button>
-  <button class="card est" data-f="simples">{{ est.simples + est.simples_provavel }}<span>Simples / MEI</span></button>
+  <button class="card est" data-f="simples">{{ est.simples + est.simples_provavel }}<span>Simples / MEI{% if est.simples_regular %} · {{ est.simples_regular }} no regime regular IBS/CBS{% endif %}</span></button>
   <button class="card est" data-f="sem_tipo">{{ est.a_classificar }}<span>sem tipo de cliente</span></button>
 </section>
 

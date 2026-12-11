@@ -402,7 +402,7 @@ def api_clientes(q: str = "", filtro: str = "", limite: int = 50):
         "redutor": lambda c: c["redutor_gov"],
         "cebas": lambda c: c["cebas_provavel"] and not c["cebas"] and not c.get("cebas_conferido"),
         "cebas_ok": lambda c: c["cebas"],
-        "simples": lambda c: c["simples"] in ("mei", "sim", "provavel"),
+        "simples": lambda c: c["simples"] in clientes.SIMPLES_TODOS + ("provavel",),
         "isento": lambda c: c["isento_icms"],
         "sem_tipo": lambda c: not c["tipo_cliente"],
         "compraram": lambda c: (c["compras_2026"] or 0) > 0,
@@ -525,10 +525,7 @@ async def api_tabela(request: Request):
            "frete_pct": motor.frete_pct(P, uf), "pedido_minimo": pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras")),
            "cliente": clientes.resumo(cli) if cli else None}
     if cli:
-        ctx["cliente"]["simples_info"] = ("Optante pelo Simples: em regra não toma crédito de CBS; o custo para ele é o total com CBS."
-                                         if cli.get("simples") in ("mei", "sim") else
-                                         "Regime normal (Lucro Real ou Presumido): toma crédito da CBS; o custo para ele é o preço sem CBS."
-                                         if cli.get("simples") == "nao" else "Regime tributário não conferido: use o botão de conferência do Simples Nacional.")
+        ctx["cliente"]["simples_info"] = clientes.texto_regime(cli.get("simples"))
     return {"contexto": ctx, "linhas": out}
 
 

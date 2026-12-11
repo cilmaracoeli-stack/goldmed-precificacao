@@ -3,7 +3,7 @@
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const R = (v) => "R$ " + (v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const NOME_F = { cebas_ok: "CEBAS vigente (lista SISCEBAS)", "": "", isento: "órgãos estaduais de MG com ICMS isento", compraram: "compraram em 2026", orgao: "órgãos públicos prováveis", conferir: "órgão público a conferir", cebas: "possíveis CEBAS a conferir", simples: "Simples / MEI", sem_tipo: "sem tipo de cliente" };
-  const SIMPLES = { mei: "MEI (Simples)", sim: "Simples Nacional", nao: "Regime normal (Real ou Presumido)", provavel: "Simples provável (conferir)", nao_verificado: "Não conferido" };
+  const SIMPLES = { mei: "MEI (Simples)", sim: "Simples Nacional", sim_regular: "Simples com regime regular de IBS/CBS", nao: "Regime normal (Real ou Presumido)", provavel: "Simples provável (conferir)", nao_verificado: "Não conferido" };
   let filtro = "", atual = null;
   function msg(t, tipo) { const el = $("#msg"); el.textContent = t; el.className = "msg " + tipo; clearTimeout(el._t); el._t = setTimeout(() => (el.className = "msg oculto"), 8000); }
   const tipoNome = (id) => (CL.tipos.find((t) => t.id === id) || {}).nome || "sem tipo";
@@ -11,7 +11,7 @@
   async function lista() {
     const r = await fetch(`/api/clientes?limite=200&filtro=${filtro}&q=${encodeURIComponent($("#busca").value)}`); const d = await r.json();
     $("#listaCli").innerHTML = d.itens.map((c) => `<li class="sku${atual && atual.cnpj === c.cnpj ? " on" : ""}" data-c="${c.cnpj}"><b>${esc(c.razao_social)}</b><br><small>${esc(c.cnpj_fmt)} · ${esc(c.cidade || "")} ${esc(c.uf || "")} · ${esc(tipoNome(c.tipo_cliente))}</small>
-      ${c.redutor_gov ? '<span class="chip ok">redutor gov.</span>' : c.orgao_publico === "conferir" ? '<span class="chip alerta-chip">órgão?</span>' : ""}${c.cebas ? '<span class="chip ok">CEBAS</span>' : c.cebas_provavel && !c.cebas_conferido ? '<span class="chip alerta-chip">CEBAS?</span>' : ""}${c.simples === "mei" || c.simples === "sim" ? '<span class="chip">Simples</span>' : ""}${c.compras_2026 ? `<span class="chip">2026: ${R(c.compras_2026)}</span>` : ""}</li>`).join("") || "<li>Nenhum cliente encontrado.</li>";
+      ${c.redutor_gov ? '<span class="chip ok">redutor gov.</span>' : c.orgao_publico === "conferir" ? '<span class="chip alerta-chip">órgão?</span>' : ""}${c.cebas ? '<span class="chip ok">CEBAS</span>' : c.cebas_provavel && !c.cebas_conferido ? '<span class="chip alerta-chip">CEBAS?</span>' : ""}${c.simples === "mei" || c.simples === "sim" ? '<span class="chip">Simples</span>' : c.simples === "sim_regular" ? '<span class="chip">Simples · regime regular</span>' : ""}${c.compras_2026 ? `<span class="chip">2026: ${R(c.compras_2026)}</span>` : ""}</li>`).join("") || "<li>Nenhum cliente encontrado.</li>";
     $("#totCli").textContent = `${Math.min(200, d.total)} de ${d.total} na lista (ordem: quem mais comprou em 2026)`;
     $("#filtroAtivo").innerHTML = filtro ? `Filtro: <b>${NOME_F[filtro]}</b> · <a href="#" id="tiraFiltro">mostrar todos</a>` : "";
     const t = $("#tiraFiltro"); if (t) t.addEventListener("click", (e) => { e.preventDefault(); filtro = ""; lista(); });
@@ -43,7 +43,7 @@
       <div class="cli-form">
         <label>Tipo de cliente ${sel("fTipo", [["", "— escolha —"], ...CL.tipos.map((t) => [t.id, t.nome])], c.tipo_cliente || "")}<small>${c.tipo_cliente ? "Origem: " + esc(c.tipo_origem || "") : "Não classificado pela análise."}</small></label>
         <label>UF ${sel("fUf", CL.ufs.map((u) => [u, u]), c.uf || "MG")}</label>
-        <label>Regime tributário ${sel("fSimples", Object.entries(SIMPLES), c.simples || "nao_verificado")}<small>Simples/MEI: em regra não toma crédito de CBS (custo dele = total com CBS). Fora do Simples: Lucro Real ou Presumido, sem diferença no preço de venda.</small></label>
+        <label>Regime tributário ${sel("fSimples", Object.entries(SIMPLES), c.simples || "nao_verificado")}<small><b>Simples Nacional</b> ou MEI: paga IBS/CBS no DAS e não toma o crédito integral (custo dele = total com CBS). <b>Simples com regime regular de IBS/CBS</b>: na consulta da Receita aparece "Regime Regular do IBS/da CBS: Optante"; toma o crédito integral, como o regime normal (custo dele = preço sem CBS). O preço de venda da GoldMed é o mesmo nos dois casos; muda só o custo para o cliente.</small></label>
         <div class="cli-caixas">
           ${ck("fSimplesOk", c.simples_confirmado, "Regime conferido no site da Receita")}
           ${ck("fContrib", c.contribuinte, "Contribuinte do ICMS (tem IE)", "Revenda contribuinte não paga DIFAL; consumidor final fora de MG paga DIFAL na nota da GoldMed.")}

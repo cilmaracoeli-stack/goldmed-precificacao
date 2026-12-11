@@ -331,3 +331,19 @@ def test_membracel_isento_em_todas_as_ufs():
     for uf, perfil in (("MG", "pj_cf"), ("SP", "pj_cf"), ("BA", "pj_rev")):
         d = motor.compor(P, propostas.item_do_produto(p), {"uf": uf, "perfil": perfil, "cliente": "hospital"})
         assert d["icms_destacado_pct"] == 0 and d["difal_pct"] == 0 and d["st_venda"] == 0 and "01/99" in d["regra_icms"]
+
+
+def test_simples_com_regime_regular_ibs_cbs(tmp_path, monkeypatch):
+    """Cilmara 11/12: Simples tem duas opções; com regime regular de IBS/CBS o cliente credita a CBS (custo = preço sem CBS)."""
+    from goldmed import clientes
+    c = _base_clientes(tmp_path, monkeypatch)
+    c.get("/clientes")
+    t1 = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()
+    assert "total com CBS" in t1["contexto"]["cliente"]["simples_info"]
+    r = c.post("/api/clientes/11222333000181", json={"autor": "A", "simples": "sim_regular", "simples_confirmado": True})
+    assert r.status_code == 200 and r.json()["simples"] == "sim_regular"
+    t2 = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11222333000181", "q": "1108"}).json()
+    assert "preço sem CBS" in t2["contexto"]["cliente"]["simples_info"] and "regime regular" in t2["contexto"]["cliente"]["simples_info"]
+    assert abs(t2["linhas"][0]["preco"] - t1["linhas"][0]["preco"]) < 1e-9  # preço da GoldMed não muda
+    assert clientes.estatisticas()["simples_regular"] == 1
+    assert c.post("/api/clientes/11222333000181", json={"autor": "A", "simples": "outro"}).json()["simples"] == "nao_verificado"
