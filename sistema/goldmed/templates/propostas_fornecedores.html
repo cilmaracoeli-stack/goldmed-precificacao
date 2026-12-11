@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Propostas de fornecedores{% endblock %}
+{% block migalha %}Compras › Propostas de fornecedores{% endblock %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div>
+    <h1>Propostas de fornecedores</h1>
+    <p class="sub">Cotação ou proposta recebida do fornecedor nacional · cadastra itens novos e atualiza custo e tributação dos já cadastrados · nada é gravado antes do "antes × depois"</p>
+  </div>
+  <div class="ferr"><input id="cAutor" placeholder="Seu nome (obrigatório para gravar)"></div>
+</div>
+<div id="msg" class="msg oculto" role="status"></div>
+<div id="cBloq" class="alerta oculto"><span><b>Somente consulta.</b> Só o perfil <b>Diretoria</b> grava a proposta no cadastro de produtos. Você pode montar e conferir o antes × depois.</span></div>
+
+<details class="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Escolha o fornecedor</b> e, se tiver, o número, a data e a validade da proposta.</li>
+    <li><b>Traga os itens:</b> abra a planilha do fornecedor no Excel, selecione as linhas <b>com o cabeçalho</b>, copie e cole no quadro; ou envie o arquivo .xlsx. O sistema reconhece as colunas pelo nome: <b>SKU</b> (código GoldMed/Fluxis, se você souber), <b>código</b> do fornecedor, <b>descrição</b>, <b>NCM</b>, <b>unidade</b>, <b>preço</b> unitário, <b>ICMS %</b>, <b>IPI %</b>, <b>ST</b> (R$ por unidade) e <b>cClassTrib</b> (classificação do IBS/CBS). Sem cabeçalho, use essa mesma ordem.</li>
+    <li><b>Clique em "Conferir antes × depois".</b> Cada linha mostra se o item é <b>novo</b>, se <b>atualiza</b> um SKU (achado pelo SKU, pelo código do fornecedor ou pela descrição igual) ou se está <b>igual</b>. Para cada campo que muda aparece o valor de antes e o de depois, e o preço de tabela de referência (Hospitalar MG e Distribuidor SP) antes e depois.</li>
+    <li><b>Tributação nova (CBS):</b> só é aplicada sozinha quando o cClassTrib já foi validado nas notas dos fornecedores: {% for k, v in cclass.items() %}<b>{{ k }}</b> = {{ v[1] }}{% if not loop.last %}; {% endif %}{% endfor %}. Outro código fica "a conferir": escolha o enquadramento na linha, se já souber.</li>
+    <li><b>Item novo:</b> informe o SKU do Fluxis na linha. Sem SKU, ele entra com código provisório "NOVO-…" e aparece em Margem por SKU como "cadastrar no Fluxis".</li>
+    <li><b>Desmarque</b> o que não quiser aplicar e clique em <b>Gravar no cadastro</b> com seu nome. O histórico de cada SKU guarda o antes e o depois. Os campos alterados aqui não voltam ao valor antigo quando a base de produtos é recarregada.</li>
+  </ol>
+  <p>Importados diretos (custo em FOB) não são alterados por esta tela: o custo deles vem da tabela de importados e do câmbio.</p>
+</details>
+
+<section class="card">
+  <h2 class="cab-sec">1 · Proposta</h2>
+  <div class="tp-campos">
+    <label class="largo">Fornecedor {{ m.info("Razão social como está no cadastro de fornecedores (o mesmo usado no frete de compra). Fornecedor novo: cadastre em Parâmetros › Fornecedores.") }}
+      <input id="cForn" list="cListaForn" autocomplete="off" placeholder="digite parte do nome"><datalist id="cListaForn">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist></label>
+    <label>Nº da proposta<input id="cNum"></label>
+    <label>Data<input id="cData" type="date"></label>
+    <label>Validade<input id="cVal" placeholder="ex.: 30 dias"></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="cab-sec">2 · Itens {{ m.info("Cole com o cabeçalho. Colunas reconhecidas: SKU, código, descrição, NCM, unidade, preço, ICMS %, IPI %, ST, cClassTrib.") }}</h2>
+  <textarea id="cCola" rows="7" placeholder="SKU	Código	Descrição	NCM	UN	Preço unit.	ICMS %	IPI %	cClassTrib&#10;1995	PA0896	CURATIVO ALGINATO DE CALCIO E PRATA 10x10	30059090	Un	20,10	4	0	000001"></textarea>
+  <div class="sku-botoes">
+    <label class="sec botao-arquivo">Enviar planilha (.xlsx)<input type="file" id="cArq" accept=".xlsx"></label>
+    <button type="button" class="prim" id="cConferir">Conferir antes × depois</button>
+  </div>
+</section>
+
+<section class="card oculto" id="cRes">
+  <h2 class="cab-sec">3 · Antes × depois <small class="sub" id="cResumo"></small></h2>
+  <div class="tab-rolagem"><table class="tab larga" id="cTab"><thead><tr>
+    <th>Aplicar</th><th>#</th><th>Situação</th><th>SKU</th><th>Produto</th><th>O que muda (antes → depois)</th><th>Tributação CBS</th>
+    <th class="num">Hospitalar MG {{ m.info("Preço de tabela sem CBS para hospital em MG, antes e depois da proposta.") }}</th>
+    <th class="num">Distribuidor SP {{ m.info("Preço de tabela sem CBS para distribuidor em SP, antes e depois da proposta.") }}</th>
+  </tr></thead><tbody></tbody></table></div>
+  <div class="sku-botoes"><input id="cNota" class="largo" placeholder="Observação (opcional)"><button type="button" class="prim" id="cGravar">Gravar no cadastro</button></div>
+</section>
+
+<details class="card" id="cHistBox">
+  <summary><b>Propostas gravadas</b> <small id="cHistN"></small></summary>
+  <div class="tab-rolagem"><table class="tab" id="cHist"><thead><tr><th>Data</th><th>Fornecedor</th><th>Nº</th><th class="num">Itens</th><th class="num">Novos</th><th class="num">Atualizados</th><th>Quem gravou</th></tr></thead><tbody></tbody></table></div>
+</details>
+{% endblock %}
+{% block scripts %}
+<script>const CP = {{ {"anexos": P.anexos|map(attribute="id")|list, "anexos_nome": P.anexos|map(attribute="nome")|list}|tojson }};</script>
+<script src="/static/compras.js"></script>
+{% endblock %}

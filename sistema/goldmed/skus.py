@@ -195,3 +195,83 @@ def margem_para(codigo, cliente):
     if not codigo:
         return None
     return banco.margens_sku(codigo).get(codigo, {}).get(cliente)
+
+
+# ---------------- edição do cadastro do produto (Cilmara 11/12: só perfil Diretoria) ----------------
+CAMPOS_CADASTRO = {
+    "descricao": "Descrição", "ncm": "NCM", "un": "Unidade", "fornecedor": "Fornecedor", "grupo": "Linha / grupo", "canal": "Canal",
+    "fob_usd": "FOB US$", "nf_valor": "Valor na NF (R$)", "aliq_icms_compra": "ICMS na compra", "ipi": "IPI (R$/un)", "st": "ICMS-ST na compra (R$/un)",
+    "enquadramento": "Enquadramento CBS", "cclass_trib": "cClassTrib", "origem_importada": "Importado por terceiros (ICMS 4% fora de MG)",
+    "icms_isento": "Isento de ICMS", "st_sujeito": "Sujeito a ICMS-ST na venda", "mva": "MVA", "anvisa": "Registro ANVISA",
+    "codigo_fornecedor": "Código no fornecedor",
+}
+
+
+def _num(v):
+    if v in (None, ""):
+        return None
+    if isinstance(v, str):
+        v = v.strip().replace("R$", "").replace(" ", "")
+        if "," in v:
+            v = v.replace(".", "").replace(",", ".")
+    return float(v)
+
+
+def limpar_campos(d, anexos_validos=None):
+    """Valida e converte os campos editáveis do cadastro. Percentuais chegam como fração (0,04 = 4%)."""
+    import re
+    out = {}
+    for k, v in d.items():
+        if k not in CAMPOS_CADASTRO:
+            continue
+        if k in ("fob_usd", "nf_valor", "ipi", "st", "mva", "aliq_icms_compra"):
+            v = _num(v)
+            if v is not None and v < 0:
+                raise ValueError(f"{CAMPOS_CADASTRO[k]} não pode ser negativo.")
+            if k == "aliq_icms_compra" and v is not None and v > 0.3:
+                raise ValueError("ICMS na compra: informe em fração ou percentual até 30% (ex.: 4 ou 12).")
+        elif k in ("icms_isento", "st_sujeito"):
+            v = bool(v)
+        elif k == "origem_importada":
+            v = None if v in (None, "", "auto") else (v in (True, "sim", "true", 1, "1"))
+        elif k == "canal":
+            if v not in ("importado", "nacional"):
+                raise ValueError("Canal deve ser importado ou nacional.")
+        elif k == "ncm":
+            v = re.sub(r"\D", "", str(v or ""))
+            if v and len(v) != 8:
+                raise ValueError("NCM deve ter 8 dígitos.")
+        elif k == "enquadramento":
+            if anexos_validos and v not in anexos_validos:
+                raise ValueError(f"Enquadramento desconhecido: {v}")
+        elif k == "anvisa":
+            v = re.sub(r"\D", "", str(v or ""))
+        else:
+            v = str(v or "").strip()
+        out[k] = v
+    if "descricao" in out and len(out["descricao"]) < 3:
+        raise ValueError("A descrição precisa ter pelo menos 3 letras.")
+    return out
+
+
+def editar(codigo, campos, autor, nota="", origem="cadastro do produto", anexos_validos=None, criar=None):
+    """Altera (ou cria, com criar={canal, descricao...}) o cadastro do SKU. Os campos alterados ficam protegidos:
+    a recarga do arquivo da base (produtos_base.json) não volta ao valor antigo."""
+    if not (autor or "").strip():
+        raise ValueError("Escreva seu nome antes de salvar, para o histórico mostrar quem alterou.")
+    antes = banco.obter_produto(codigo)
+    if antes is None and criar is None:
+        raise ValueError(f"SKU {codigo} não encontrado.")
+    novos = limpar_campos(campos, anexos_validos)
+    p = dict(antes or {"codigo": codigo, "canal": "nacional", "enquadramento": "geral", **(criar or {})})
+    mud = [k for k, v in novos.items() if p.get(k) != v]
+    if antes is not None and not mud:
+        return p, []
+    p.update(novos)
+    if p.get("aliq_icms_compra") is not None and p["aliq_icms_compra"] > 1:
+        p["aliq_icms_compra"] = p["aliq_icms_compra"] / 100
+    p["_editados"] = sorted(set(p.get("_editados") or []) | set(mud))
+    p["sem_custo"] = (p.get("fob_usd") if p.get("canal") == "importado" else p.get("nf_valor")) in (None, 0)
+    marcar_goldmed(p)
+    banco.salvar_produto(p, antes, autor.strip(), nota, origem)
+    return p, mud

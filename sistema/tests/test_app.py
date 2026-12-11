@@ -425,3 +425,48 @@ def test_importado_por_terceiros_icms_4_fora_de_mg():
     assert abs(d["icms_destacado_pct"] - 0.04) < 1e-9
     d = motor.compor(P, it, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_atac"})
     assert abs(d["icms_destacado_pct"] - 0.18) < 1e-9
+
+
+def test_cadastro_produto_e_proposta_fornecedor(tmp_path, monkeypatch):
+    """Cilmara 11/12: editar cadastro do produto (Diretoria) e proposta de fornecedor com antes × depois."""
+    import json
+    from goldmed import banco, skus, clientes, compras
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "f.db"))
+    base = [{"codigo": "1995", "descricao": "CURATIVO ALGINATO PRATA 10x10", "canal": "nacional", "ncm": "30059090", "un": "Un",
+             "fornecedor": "MISSNER & MISSNER LTDA", "nf_valor": 19.587, "aliq_icms_compra": 0.04, "enquadramento": "geral", "sem_custo": False}]
+    (tmp_path / "p.json").write_text(json.dumps(base), encoding="utf-8")
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "p.json"))
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "nao.json"))
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    assert c.get("/propostas-fornecedores").status_code == 200
+    # edição do cadastro
+    r = c.post("/api/skus/1995/cadastro", json={"campos": {"nf_valor": "21,50", "enquadramento": "anexo_iv"}, "autor": "Cilmara"})
+    assert r.status_code == 200 and set(r.json()["alterados"]) == {"nf_valor", "enquadramento"}
+    p = banco.obter_produto("1995")
+    assert p["nf_valor"] == 21.5 and "nf_valor" in p["_editados"]
+    skus.semear()  # recarga da base não desfaz a edição
+    assert banco.obter_produto("1995")["nf_valor"] == 21.5
+    assert c.get("/api/skus/1995/cadastro").json()["historico"][0]["autor"] == "Cilmara"
+    # proposta de fornecedor: lê colado, prévia, aplica
+    txt = ("SKU\tCódigo\tDescrição\tNCM\tUN\tPreço unit.\tICMS %\tIPI %\tcClassTrib\n"
+           "1995\tPA0896\tCURATIVO ALGINATO PRATA 10x10\t30059090\tUn\t22,00\t4\t0\t000001\n"
+           "\tPA0900\tESPUMA NOVA 10x10\t30059090\tCx\t15,00\t12\t\t999999\n")
+    itens = c.post("/api/compras/ler", content=txt.encode()).json()["itens"]
+    pv = c.post("/api/compras/previa", json={"fornecedor": "MISSNER & MISSNER LTDA", "itens": itens}).json()
+    l1, l2 = pv["linhas"]
+    assert l1["status"] == "atualiza" and any(m["campo"] == "nf_valor" and m["antes"] == 21.5 and m["depois"] == 22.0 for m in l1["mudancas"])
+    assert l1["trib_validada"] and l1["campos"]["enquadramento"] == "geral"
+    assert l1["ref_depois"]["hosp_mg"] > l1["ref_antes"]["hosp_mg"] * 0.9
+    assert l2["status"] == "novo" and not l2["trib_validada"] and l2["avisos"]
+    assert banco.obter_produto("1995")["nf_valor"] == 21.5  # prévia não grava
+    a = c.post("/api/compras/aplicar", json={"cab": {"fornecedor": "MISSNER & MISSNER LTDA", "numero": "123", "itens": itens}, "autor": "Cilmara",
+                                            "escolhas": [{"n": 1, "aplicar": True}, {"n": 2, "aplicar": True, "sku": "2501", "enquadramento": "anexo_iv"}]}).json()
+    assert a["novos"] == 1 and a["atualizados"] == 1
+    assert banco.obter_produto("1995")["nf_valor"] == 22.0 and banco.obter_produto("2501")["enquadramento"] == "anexo_iv"
+    assert c.get("/api/compras").json()[0]["numero"] == "123"
+    # perfil comercial não grava
+    c.cookies.set("gm_perfil", "comercial.x")
+    monkeypatch.setattr(__import__("goldmed.acesso", fromlist=["x"]), "SENHA", "s")
+    assert c.post("/api/compras/aplicar", json={}).status_code == 403

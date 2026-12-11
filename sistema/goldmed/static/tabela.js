@@ -83,7 +83,7 @@
         return;
       }
       const ex = l.exon ? `<br><small>preço c/ ICMS ${R(l.exon.com_icms)}<br>desconto ICMS 18% ${R(l.exon.desonerado)}</small>` : "";
-      h += `<tr><td>${esc(l.sem_sku ? "—" : l.codigo)}</td><td>${prod}</td><td class="num forte">${R(l.preco)}${ex}</td><td class="num">${Pc(l.cbs_pct, 2)}</td><td class="num">${R(l.cbs)}</td>
+      h += `<tr><td>${l.sem_sku ? "—" : document.body.dataset.perfil === "comercial" ? esc(l.codigo) : `<a href="/margens-sku?sku=${encodeURIComponent(l.codigo)}" title="Abrir o cadastro e as margens deste produto">${esc(l.codigo)}</a>`}</td><td>${prod}</td><td class="num forte">${R(l.preco)}${ex}</td><td class="num">${Pc(l.cbs_pct, 2)}</td><td class="num">${R(l.cbs)}</td>
         <td class="num forte">${R(l.total)}${l.st ? `<br><small>inclui ST ${R(l.st)}</small>` : ""}</td><td class="num">${Pc(l.icms)}${l.difal ? ` + DIFAL ${Pc(l.difal, 2)}` : ""}</td>
         <td class="num">${R(l.minimo)}</td><td class="num">${med}</td><td class="num so-cnpj-col">${ce}</td><td class="num so-cnpj-col">${mc}</td></tr>`;
     });

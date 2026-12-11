@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import acesso, ajuda, banco, cambio, clientes, fornecedores, motor, propostas, skus
+from . import acesso, ajuda, banco, cambio, clientes, compras, fornecedores, motor, propostas, skus
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -310,6 +310,79 @@ async def api_sku_novo(request: Request):
     except ValueError as e:
         return JSONResponse({"erro": str(e)}, status_code=400)
     return {"produto": p, "produtos": skus.listar()}
+
+
+def _diretoria(request):
+    return acesso.perfil_do_cookie(request.cookies.get(acesso.COOKIE)) == "diretoria"
+
+
+@app.get("/api/skus/{codigo}/cadastro")
+def api_sku_cadastro_hist(codigo: str):
+    return {"produto": banco.obter_produto(codigo), "historico": banco.historico_produto(codigo), "campos": skus.CAMPOS_CADASTRO}
+
+
+@app.post("/api/skus/{codigo}/cadastro")
+async def api_sku_cadastro(codigo: str, request: Request):
+    """Altera o cadastro do produto (custo, NCM, ICMS, CBS, origem…). Só perfil Diretoria (Cilmara 11/12)."""
+    if not _diretoria(request):
+        return JSONResponse({"erro": "Só o perfil Diretoria pode alterar o cadastro do produto."}, status_code=403)
+    P = _vigente()["dados"]
+    c = await request.json()
+    try:
+        p, mud = skus.editar(codigo, c.get("campos") or {}, c.get("autor") or "", c.get("nota") or "", "cadastro do produto", {a["id"] for a in P["anexos"]})
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {"produto": p, "alterados": mud, "produtos": skus.listar()}
+
+
+# ---------------- Propostas de fornecedores ----------------
+@app.get("/propostas-fornecedores", response_class=HTMLResponse)
+def tela_compras(request: Request):
+    v = _vigente()
+    return tpl.TemplateResponse(request, "propostas_fornecedores.html", {
+        "pagina": "compras", "v": v, "P": v["dados"], "fornecedores": fornecedores.listar(), "cclass": compras.CCLASS_VALIDADOS,
+        "textos": ajuda.CAMPOS, "validar": set()})
+
+
+@app.post("/api/compras/ler")
+async def api_compras_ler(request: Request):
+    """Lê a planilha do fornecedor: texto colado (Excel/CSV) ou arquivo .xlsx."""
+    bruto = await request.body()
+    try:
+        itens = compras.ler_xlsx(bruto) if bruto[:2] == b"PK" else compras.ler_texto(bruto.decode("utf-8", errors="ignore"))
+    except Exception as e:  # arquivo ilegível
+        return JSONResponse({"erro": f"Não foi possível ler o arquivo: {e}"}, status_code=400)
+    if not itens:
+        return JSONResponse({"erro": "Nenhum item encontrado. A planilha precisa ter ao menos descrição (ou código) e preço."}, status_code=400)
+    return {"itens": itens}
+
+
+@app.post("/api/compras/previa")
+async def api_compras_previa(request: Request):
+    P = _vigente()["dados"]
+    c = await request.json()
+    try:
+        return compras.previa(P, c.get("fornecedor"), c.get("itens") or [])
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
+@app.post("/api/compras/aplicar")
+async def api_compras_aplicar(request: Request):
+    if not _diretoria(request):
+        return JSONResponse({"erro": "Só o perfil Diretoria pode gravar a proposta no cadastro de produtos."}, status_code=403)
+    P = _vigente()["dados"]
+    c = await request.json()
+    try:
+        r = compras.aplicar(P, c.get("cab") or {}, c.get("escolhas") or [], c.get("autor") or "")
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {**r, "lista": banco.listar_propostas_fornecedor()}
+
+
+@app.get("/api/compras")
+def api_compras_lista():
+    return banco.listar_propostas_fornecedor()
 
 
 @app.get("/api/skus/{codigo}/historico")

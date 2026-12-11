@@ -15,9 +15,9 @@ SENHA = os.environ.get("GOLDMED_SENHA_PERFIL", "")
 COOKIE = "gm_perfil"
 
 # telas e chamadas que o Comercial não pode abrir
-PAGINAS_RESTRITAS = ("/parametros", "/margens-sku")
-API_RESTRITAS_GET = ("/api/parametros",)
-API_RESTRITAS_POST = ("/api/parametros", "/api/cambio/atualizar", "/api/fornecedores", "/api/skus", "/api/compor")
+PAGINAS_RESTRITAS = ("/propostas-fornecedores", "/parametros", "/margens-sku")
+API_RESTRITAS_GET = ("/api/compras", "/api/parametros",)
+API_RESTRITAS_POST = ("/api/compras", "/api/parametros", "/api/cambio/atualizar", "/api/fornecedores", "/api/skus", "/api/compor")
 
 
 def _segredo():
@@ -56,6 +56,6 @@ def restrito(caminho, metodo):
         return True
     if metodo == "POST" and any(caminho == p or caminho.startswith(p + "/") for p in API_RESTRITAS_POST):
         return True
-    if caminho.startswith("/api/skus/") and caminho.endswith("/historico"):
+    if caminho.startswith("/api/skus/") and (caminho.endswith("/historico") or caminho.endswith("/cadastro")):
         return True
     return False

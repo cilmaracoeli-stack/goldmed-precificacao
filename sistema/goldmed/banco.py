@@ -37,6 +37,10 @@ def _con():
     if "pedido_fluxis" not in [r[1] for r in c.execute("PRAGMA table_info(propostas)")]:
         c.execute("ALTER TABLE propostas ADD COLUMN pedido_fluxis TEXT")
     c.execute("""CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, dados TEXT NOT NULL, atualizado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS produtos_hist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT, antes TEXT, depois TEXT, autor TEXT, nota TEXT, origem TEXT, criado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS propostas_fornecedor (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, fornecedor TEXT, numero TEXT, data TEXT, dados TEXT NOT NULL, autor TEXT, criado_em TEXT)""")
     return c
 
 
@@ -261,12 +265,57 @@ def atualizar_produtos(lista, fonte):
                 n += 1
                 continue
             antigo = json.loads(r[0])
-            novo = {**antigo, **p}
+            # campos alterados na tela (cadastro do produto ou proposta de fornecedor) não voltam ao valor do arquivo da base
+            prot = set(antigo.get("_editados") or [])
+            novo = {**antigo, **{k: v for k, v in p.items() if k not in prot}}
             if novo != antigo:
                 c.execute("UPDATE produtos SET dados=?, fonte=?, atualizado_em=? WHERE codigo=?",
                           (json.dumps(novo, ensure_ascii=False), fonte, agora, p["codigo"]))
                 n += 1
     return n
+
+
+def obter_produto(codigo):
+    with _con() as c:
+        r = c.execute("SELECT dados FROM produtos WHERE codigo=?", (codigo,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def salvar_produto(p, antes, autor, nota="", origem="cadastro"):
+    """Grava o produto (novo ou alterado) e o histórico com antes e depois."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    with _con() as c:
+        if c.execute("SELECT 1 FROM produtos WHERE codigo=?", (p["codigo"],)).fetchone():
+            c.execute("UPDATE produtos SET dados=?, fonte=?, atualizado_em=? WHERE codigo=?", (json.dumps(p, ensure_ascii=False), origem, agora, p["codigo"]))
+        else:
+            c.execute("INSERT INTO produtos (codigo, dados, fonte, atualizado_em) VALUES (?,?,?,?)", (p["codigo"], json.dumps(p, ensure_ascii=False), origem, agora))
+        c.execute("INSERT INTO produtos_hist (codigo, antes, depois, autor, nota, origem, criado_em) VALUES (?,?,?,?,?,?,?)",
+                  (p["codigo"], json.dumps(antes, ensure_ascii=False) if antes else None, json.dumps(p, ensure_ascii=False), autor, nota, origem, agora))
+
+
+def historico_produto(codigo):
+    with _con() as c:
+        rs = c.execute("SELECT antes, depois, autor, nota, origem, criado_em FROM produtos_hist WHERE codigo=? ORDER BY id DESC LIMIT 50", (codigo,)).fetchall()
+    return [{"antes": json.loads(a) if a else None, "depois": json.loads(d), "autor": au, "nota": n, "origem": o, "criado_em": em} for a, d, au, n, o, em in rs]
+
+
+def salvar_proposta_fornecedor(dados, autor):
+    agora = datetime.now().isoformat(timespec="seconds")
+    with _con() as c:
+        cur = c.execute("INSERT INTO propostas_fornecedor (fornecedor, numero, data, dados, autor, criado_em) VALUES (?,?,?,?,?,?)",
+                        (dados.get("fornecedor"), dados.get("numero"), dados.get("data"), json.dumps(dados, ensure_ascii=False), autor, agora))
+        return cur.lastrowid
+
+
+def listar_propostas_fornecedor(limite=100):
+    with _con() as c:
+        rs = c.execute("SELECT id, fornecedor, numero, data, autor, criado_em, dados FROM propostas_fornecedor ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+    out = []
+    for i, f, n, d, a, em, dd in rs:
+        x = json.loads(dd)
+        out.append({"id": i, "fornecedor": f, "numero": n, "data": d, "autor": a, "criado_em": em,
+                    "itens": len(x.get("itens") or []), "novos": x.get("novos", 0), "atualizados": x.get("atualizados", 0)})
+    return out
 
 
 def listar_produtos():

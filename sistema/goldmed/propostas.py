@@ -74,7 +74,7 @@ def item_do_produto(p):
         return {**base, "canal": "importado", "fob_usd": p.get("fob_usd")}
     return {**base, "canal": "nacional", "nf_valor": p.get("nf_valor"),
             "aliq_icms_compra": p.get("aliq_icms_compra") if p.get("aliq_icms_compra") is not None else 0.18,
-            "fornecedor": p.get("fornecedor"), "st": p.get("st")}
+            "fornecedor": p.get("fornecedor"), "st": p.get("st"), "ipi": p.get("ipi")}
 
 
 def pedido_minimo(P, uf, cliente=None):

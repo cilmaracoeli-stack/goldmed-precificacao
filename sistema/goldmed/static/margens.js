@@ -15,7 +15,7 @@
   }
   function bloqueio() {
     $("#bloqueio").classList.toggle("oculto", pode());
-    document.querySelectorAll("#editor input, #editor button.grava").forEach((x) => (x.disabled = !pode()));
+    document.querySelectorAll("#editor input, #editor select, #editor button.grava").forEach((x) => (x.disabled = !pode()));
   }
   document.addEventListener("perfil", bloqueio);
 
@@ -58,6 +58,7 @@
     let h = `<div class="sku-cab"><h2>${esc(p.sem_sku ? p.codigo_fornecedor : p.codigo)} · ${esc(p.descricao)}</h2>
       <p class="chips"><span class="chip">${esc(p.grupo || "sem linha")}</span><span class="chip">${p.canal === "importado" ? "Importado direto" : "Fornecedor nacional"}</span><span class="chip">NCM ${esc(p.ncm)}</span>
       ${p.canal === "importado" ? `<span class="chip${p.fob_estimado ? " alerta-chip" : ""}" title="${p.fob_estimado ? "FOB estimado pelo custo da planilha (÷ 7,44). Confirme na próxima fatura do fornecedor." : (p.fob_fonte === "tabela de importados" ? "FOB da tabela de preços de importados (Pharmaplast)" : "FOB da última importação")}">${p.fob_usd == null ? "sem FOB" : `FOB US$ ${p.fob_usd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}${p.fob_estimado ? " · estimado" : ""}${p.fob_fonte === "tabela de importados" ? " · tabela" : ""}${fobT}</span>` : `<span class="chip">NF ${fmtR(p.nf_valor)}</span>`}</p>${reg}</div>`;
+    h += cadastroHtml(p);
     h += `<table class="tab larga" id="tabSku"><thead><tr><th>Tipo de cliente</th><th>MC mínima ${m("Limite do desconto: o vendedor não pode reduzir a margem abaixo deste valor na proposta.")}</th><th>MC da tabela ${m("Margem usada para formar o preço de tabela deste SKU.")}</th><th>MC máxima ${m("Teto da margem nas propostas deste SKU. Vazio = sem teto.")}</th><th>Preço de tabela sem CBS (MG) ${m("Simulação em MG com o destinatário típico do tipo de cliente (revenda, PJ consumidor final, órgão público ou PF), CAPAG A, perfil de comissão da tabela.")}</th><th>Preço com CBS ${m("Preço sem CBS + CBS por fora (alíquota do enquadramento do produto; zero ou reduzida para órgão público quando a regra permitir). Não inclui ICMS-ST.")}</th><th>Desconto máx.</th></tr></thead><tbody>`;
     TIPOS.forEach((t) => {
       const v = mg[t.id] || {};
@@ -69,11 +70,64 @@
       <button class="sec grava" id="limpar">Limpar (voltar às margens do tipo)</button></div>
       <h3>Histórico deste SKU</h3><ul class="hist-sku" id="histSku"><li>…</li></ul>`;
     $("#editor").innerHTML = h;
-    lista(); bloqueio(); previa(); historico();
+    lista(); bloqueio(); previa(); historico(); cadastroLigar(p);
     $("#gravar").addEventListener("click", () => gravar([p.codigo]));
     const gl = $("#gravarLinha"); if (gl) gl.addEventListener("click", () => gravar(linha.map((x) => x.codigo)));
     $("#limpar").addEventListener("click", () => { document.querySelectorAll("#tabSku input").forEach((i) => (i.value = "")); previa(); });
     $("#tabSku").addEventListener("input", () => { clearTimeout(abrir._t); abrir._t = setTimeout(previa, 200); });
+  }
+  // ---------- dados do cadastro do produto (Cilmara 11/12: alteração só na Diretoria) ----------
+  const ANEXOS = P.anexos.map((a) => [a.id, a.nome]);
+  function cadastroHtml(p) {
+    const imp = p.canal === "importado", v = (k) => p[k] == null ? "" : p[k];
+    const pc = (k) => p[k] == null ? "" : +(p[k] * 100).toFixed(4);
+    const sel = (id, ops, val) => `<select id="${id}">${ops.map(([k, n]) => `<option value="${esc(k)}"${String(k) === String(val) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+    const oi = (p._editados || []).includes("origem_importada") || p.origem_importada_obs ? (p.origem_importada ? "sim" : "nao") : "auto";
+    return `<details class="cad-prod" id="cadProd"><summary>Dados do cadastro do produto ${(p._editados || []).length ? `<span class="chip">alterado na tela: ${esc(p._editados.length)} campo(s)</span>` : ""}</summary>
+      <p class="exp">Altere custo, NCM, ICMS, enquadramento da CBS e origem. Só o perfil <b>Diretoria</b> grava. O preço é recalculado na hora e os campos alterados aqui não voltam ao valor antigo quando a base de produtos é recarregada.</p>
+      <div class="cadforn-novo">
+        <label class="largo">Descrição<input id="cdDesc" value="${esc(v("descricao"))}"></label>
+        <label>NCM<input id="cdNcm" value="${esc(v("ncm"))}"></label>
+        <label>Unidade<input id="cdUn" value="${esc(v("un"))}"></label>
+        <label class="largo">Fornecedor<input id="cdForn" list="listaFornSku" value="${esc(v("fornecedor"))}"></label>
+        <label>Código no fornecedor<input id="cdCodF" value="${esc(v("codigo_fornecedor"))}"></label>
+        <label>Registro ANVISA<input id="cdAnvisa" value="${esc(v("anvisa"))}"></label>
+        ${imp ? `<label>FOB US$<input id="cdFob" type="number" step="any" value="${esc(v("fob_usd"))}"><small>custo = FOB × câmbio × fator</small></label>`
+          : `<label>Valor na NF (R$/un)<input id="cdNf" type="number" step="any" value="${esc(v("nf_valor"))}"></label>
+             <label>ICMS na compra (%)<input id="cdIcms" type="number" step="any" value="${pc("aliq_icms_compra")}"><small>4% = importado por terceiros</small></label>
+             <label>IPI (R$/un)<input id="cdIpi" type="number" step="any" value="${esc(v("ipi"))}"></label>
+             <label>ICMS-ST na compra (R$/un)<input id="cdSt" type="number" step="any" value="${esc(v("st"))}"></label>
+             <label>Importado por terceiros${sel("cdOrig", [["auto", "automático (pelo ICMS da compra)"], ["sim", "sim: ICMS 4% fora de MG"], ["nao", "não: nacional"]], oi)}</label>`}
+        <label class="largo">Enquadramento da CBS${sel("cdEnq", ANEXOS, p.enquadramento || "geral")}</label>
+        <label>cClassTrib<input id="cdCcl" value="${esc(v("cclass_trib"))}"><small>da NF ou proposta do fornecedor</small></label>
+        <label><span><input type="checkbox" id="cdIsento"${p.icms_isento ? " checked" : ""}> Isento de ICMS (Conv. 01/99)</span></label>
+      </div>
+      <div class="sku-botoes"><button class="prim grava" id="cdSalvar">Salvar dados do cadastro</button></div>
+      <h3>Histórico do cadastro</h3><ul class="hist-cad" id="histCad"><li>…</li></ul></details>`;
+  }
+  function cadastroLigar(p) {
+    $("#cdSalvar").addEventListener("click", async () => {
+      if (!pode()) { msg("Só o perfil Diretoria pode alterar o cadastro do produto.", "erro"); return; }
+      if (!$("#autor").value.trim()) { msg("Escreva seu nome no alto da tela antes de salvar.", "erro"); $("#autor").focus(); return; }
+      const val = (id) => { const e = $(id); return e ? e.value.trim() : undefined; };
+      const campos = { descricao: val("#cdDesc"), ncm: val("#cdNcm"), un: val("#cdUn"), fornecedor: val("#cdForn"), codigo_fornecedor: val("#cdCodF"), anvisa: val("#cdAnvisa"),
+        enquadramento: val("#cdEnq"), cclass_trib: val("#cdCcl"), icms_isento: $("#cdIsento").checked };
+      if (p.canal === "importado") campos.fob_usd = val("#cdFob");
+      else { campos.nf_valor = val("#cdNf"); const ic = val("#cdIcms"); campos.aliq_icms_compra = ic === "" ? null : parseFloat(ic.replace(",", ".")) / 100; campos.ipi = val("#cdIpi"); campos.st = val("#cdSt"); campos.origem_importada = val("#cdOrig"); }
+      Object.keys(campos).forEach((k) => campos[k] === undefined && delete campos[k]);
+      const r = await fetch(`/api/skus/${encodeURIComponent(p.codigo)}/cadastro`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campos, autor: $("#autor").value, nota: $("#nota").value }) });
+      const d = await r.json(); if (!r.ok) { msg(d.erro || "Não foi possível salvar.", "erro"); return; }
+      PRODUTOS = d.produtos; abrir(p.codigo); $("#cadProd").open = true;
+      msg(d.alterados.length ? `Cadastro salvo (${d.alterados.length} campo(s)). O preço já usa os valores novos.` : "Nada mudou no cadastro.", "ok");
+    });
+    fetch(`/api/skus/${encodeURIComponent(p.codigo)}/cadastro`).then((r) => r.json()).then((d) => {
+      const h = d.historico || [], C = d.campos || {};
+      $("#histCad").innerHTML = h.length ? h.map((x) => {
+        const a = x.antes || {}, b = x.depois || {};
+        const mud = Object.keys(C).filter((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)).map((k) => `${esc(C[k])}: ${esc(a[k] ?? "—")} → ${esc(b[k] ?? "—")}`).join(" · ");
+        return `<li>${x.criado_em.replace("T", " ").slice(0, 16)} · ${esc(x.autor)} · ${esc(x.origem)}${x.nota ? " · " + esc(x.nota) : ""}<br><small>${mud || "cadastro criado"}</small></li>`;
+      }).join("") : "<li>Sem alterações feitas na tela.</li>";
+    }).catch(() => {});
   }
   const fmtN = (v) => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   function m(t) { return `<a class="info" href="#" role="button" aria-label="Ajuda">i</a><span class="explica" role="tooltip">${esc(t)}</span>`; }

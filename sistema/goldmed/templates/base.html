@@ -19,8 +19,10 @@
     <a href="/margens-sku" class="{% if pagina=='margens_sku' %}on{% endif %}"><i>◎</i>Margem por SKU</a>
     {% endif %}
     <a href="/tabela-precos" class="{% if pagina=='tabela' %}on{% endif %}"><i>▤</i>Tabela de preços</a>
+    {% if perfil_atual != 'comercial' %}
     <p>Compras</p>
-    <a class="breve" title="Próxima etapa"><i>⇩</i>Propostas de fornecedores<em>em breve</em></a>
+    <a href="/propostas-fornecedores" class="{% if pagina=='compras' %}on{% endif %}"><i>⇩</i>Propostas de fornecedores</a>
+    {% endif %}
     <p>Vendas</p>
     <a href="/propostas" class="{% if pagina=='propostas' %}on{% endif %}"><i>✎</i>Propostas de venda</a>
     <a href="/clientes" class="{% if pagina=='clientes' %}on{% endif %}"><i>◉</i>Clientes e CNPJ</a>
