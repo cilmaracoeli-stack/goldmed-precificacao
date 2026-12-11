@@ -521,9 +521,9 @@ async def api_proposta_calcular(request: Request):
 
 
 @app.get("/api/propostas")
-def api_propostas():
+def api_propostas(q: str = ""):
     _vigente()
-    return banco.listar_propostas()
+    return banco.listar_propostas(q=q)
 
 
 @app.get("/api/propostas/{pid}")

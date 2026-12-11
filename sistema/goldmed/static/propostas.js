@@ -60,7 +60,7 @@
   function corpo() {
     return { id: st.id, tipo: st.tipo, modo: st.modo, cnpj: st.modo === "cnpj" ? st.cnpj : null, uf: $("#pUf").value, tipo_cliente: $("#pTipoCli").value,
       vendedor: $("#pVend").value, capag: $("#pCapag").value, processo: $("#pProcesso").value, destinatario_texto: $("#pDestTexto").value,
-      data: $("#pData").value, situacao: $("#pSit").value, itens: st.itens,
+      data: $("#pData").value, situacao: $("#pSit").value, itens: st.itens, pedido_fluxis: $("#pPedido").value.trim(), pedido_fluxis_data: $("#pPedidoData").value,
       condicoes: { pagamento: $("#cPag").value, entrega: $("#cEnt").value, validade: $("#cVal").value, observacoes: $("#cObs").value } };
   }
   async function calc() {
@@ -161,11 +161,12 @@
 
   // ---------- salvar, abrir, imprimir ----------
   async function lista() {
-    const l = await (await fetch("/api/propostas")).json();
+    const l = await (await fetch("/api/propostas?q=" + encodeURIComponent($("#pBuscaProp").value))).json();
     $("#pListaN").textContent = `(${l.length})`;
     $("#pLista tbody").innerHTML = l.map((p) => `<tr><td>${esc(p.numero)}</td><td>${esc((p.criado_em || "").slice(0, 10).split("-").reverse().join("/"))}</td><td>${esc(PR.tipos[p.tipo] || p.tipo)}</td>
-      <td>${esc(p.cliente)}</td><td class="num">${R(p.total)}</td><td>${esc(p.autor)} <small>${esc(p.situacao)}</small></td>
-      <td><button type="button" class="sec" data-abrir="${p.id}">Abrir</button> <a class="botao sec" href="/propostas/${p.id}/imprimir" target="_blank">Imprimir</a></td></tr>`).join("") || '<tr><td colspan="7">Nenhuma proposta salva ainda.</td></tr>';
+      <td>${esc(p.cliente)}</td><td class="num">${R(p.total)}</td><td><span class="chip${p.situacao === "ganha" ? " ok" : ""}">${esc({ rascunho: "Rascunho", enviada: "Enviada", ganha: "Ganha", perdida: "Perdida" }[p.situacao] || p.situacao)}</span></td>
+      <td>${p.pedido_fluxis ? `<b>${esc(p.pedido_fluxis)}</b>` : "—"}</td><td>${esc(p.autor)}</td>
+      <td><button type="button" class="sec" data-abrir="${p.id}">Abrir</button> <a class="botao sec" href="/propostas/${p.id}/imprimir" target="_blank">Imprimir</a></td></tr>`).join("") || '<tr><td colspan="9">Nenhuma proposta encontrada.</td></tr>';
     document.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => abrir(b.dataset.abrir)));
   }
   async function abrir(id) {
@@ -173,7 +174,7 @@
     st = { id: d.id, numero: d.numero, tipo: d.tipo, modo: d.modo || (d.cnpj ? "cnpj" : "tipo"), cnpj: d.cnpj, itens: d.itens || [] };
     $("#pUf").value = d.uf || "MG"; $("#pTipoCli").value = d.tipo_cliente || "hospital"; $("#pVend").value = d.vendedor || $("#pVend").value;
     $("#pCapag").value = d.capag || "A"; $("#pProcesso").value = d.processo || ""; $("#pDestTexto").value = d.destinatario_texto || ""; $("#pData").value = d.data || "";
-    $("#pSit").value = d.situacao || "rascunho";
+    $("#pSit").value = d.situacao || "rascunho"; $("#pPedido").value = d.pedido_fluxis || ""; $("#pPedidoData").value = d.pedido_fluxis_data || ""; ganha();
     const c = d.condicoes || {}; $("#cPag").value = c.pagamento || ""; $("#cEnt").value = c.entrega || ""; $("#cVal").value = c.validade || ""; $("#cObs").value = c.observacoes || "";
     $("#pCnpj").value = d.calculo && d.calculo.cliente ? rot(d.calculo.cliente) : "";
     $("#pListaBox").open = false; msg(`Proposta ${d.numero} aberta.`, "ok"); calc(); desenhar(); window.scrollTo(0, 0);
@@ -186,7 +187,7 @@
     msg(res && res.bloqueio ? `Proposta ${d.numero} salva como rascunho. Ela só pode ser impressa depois que todos os preços estiverem no mínimo ou acima.` : `Proposta ${d.numero} salva. Use "Imprimir / PDF" para gerar o documento do cliente.`, res && res.bloqueio ? "erro" : "ok");
   });
   $("#pImprimir").addEventListener("click", () => { if (res && res.bloqueio) { msg(res.bloqueio, "erro"); window.scrollTo({ top: $("#pItens").getBoundingClientRect().top + window.scrollY - 80, behavior: "smooth" }); return; } if (!st.id) { msg("Salve a proposta antes de imprimir: o documento usa a versão salva.", "erro"); return; } window.open(`/propostas/${st.id}/imprimir`, "_blank"); });
-  $("#pNova").addEventListener("click", () => { st = novo(); $("#pCnpj").value = ""; $("#pProcesso").value = ""; $("#pDestTexto").value = ""; res = null; hoje(); visivel(); desenhar(); calc(); });
+  $("#pNova").addEventListener("click", () => { st = novo(); $("#pCnpj").value = ""; $("#pPedido").value = ""; $("#pPedidoData").value = ""; $("#pSit").value = "rascunho"; ganha(); $("#pProcesso").value = ""; $("#pDestTexto").value = ""; res = null; hoje(); visivel(); desenhar(); calc(); });
   $("#pEmpSalvar").addEventListener("click", async () => {
     const b = {}; document.querySelectorAll("[data-emp]").forEach((i) => (b[i.dataset.emp] = i.value));
     const r = await post("/api/empresa-proposta", b); msg(r.ok ? "Dados da empresa salvos: valem para todas as propostas." : "Não foi possível salvar.", r.ok ? "ok" : "erro");
@@ -199,7 +200,10 @@
     const csv = [[`Proposta GoldMed ${st.numero || "(não salva)"} · ${PR.tipos[st.tipo]}`], cab, ...rows].map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" })); a.download = `proposta-${st.numero || "nova"}.csv`; a.click();
   });
+  function ganha() { document.querySelectorAll(".so-ganha").forEach((e) => (e.style.display = $("#pSit").value === "ganha" || $("#pPedido").value ? "" : "none")); }
+  $("#pSit").addEventListener("change", () => { ganha(); if ($("#pSit").value === "ganha" && !$("#pPedido").value) { msg("Para marcar como ganha, informe o número do pedido de venda do Fluxis.", "erro"); $("#pPedido").focus(); } });
+  $("#pBuscaProp").addEventListener("input", () => { clearTimeout(lista._t); lista._t = setTimeout(lista, 250); });
   function hoje() { $("#pData").value = new Date().toISOString().slice(0, 10); }
   $("#pAutor").value = localStorage.getItem("gm_autor") || "";
-  hoje(); visivel(); desenhar(); lista();
+  hoje(); visivel(); desenhar(); lista(); ganha();
 })();

@@ -24,13 +24,15 @@
     <li><b>Inclua os itens:</b> digite o SKU ou parte do nome, a quantidade e, se quiser, a descrição do edital e a marca. O preço vem da tabela; você pode digitar outro preço e o sistema mostra a margem que sobra. Abaixo do preço mínimo a linha fica vermelha e precisa de aprovação da Diretoria.</li>
     <li><b>Confira os impostos de cada linha</b>, na mesma ordem da nota fiscal: valor do produto (preço sem CBS), ICMS destacado, <b>DIFAL</b> (consumidor final fora de MG), base da CBS (preço − ICMS − DIFAL), CBS, ST quando houver e total da linha. Embaixo, o quadro "Cálculo do imposto" soma tudo, como na nota.</li>
     <li><b>Revise as condições</b> (pagamento, entrega, validade, observações), escreva seu nome e clique em <b>Salvar proposta</b>. Depois use <b>Imprimir / PDF</b> para gerar o documento que vai para o cliente.</li>
+    <li><b>Ganhou?</b> Lance o pedido de venda no Fluxis, abra a proposta, mude a situação para <b>Ganha</b>, informe o <b>número do pedido Fluxis</b> e salve. Sem o número do pedido o sistema não deixa marcar como ganha. Em "Propostas salvas" dá para buscar pelo número do pedido.</li>
   </ol>
   <p>Base legal das contas: a CBS não incide sobre o ICMS nem sobre o DIFAL (LC 214, art. 12, § 2º, V, de 2026 a 2032), como já aparece na NF-e da Vuelo; e, a partir de 2027, a CBS entra na base do ICMS (orientação da contabilidade e Consulta SEF/MG nº 20/2026).</p>
 </details>
 
 <details class="card" id="pListaBox">
   <summary><b>Propostas salvas</b> <small id="pListaN"></small></summary>
-  <div class="tab-rolagem"><table class="tab" id="pLista"><thead><tr><th>Número</th><th>Data</th><th>Tipo</th><th>Cliente</th><th class="num">Total</th><th>Quem fez</th><th></th></tr></thead><tbody></tbody></table></div>
+  <label class="busca-prop">Buscar {{ m.info("Número da proposta, nome do cliente ou número do pedido Fluxis.") }}<input id="pBuscaProp" placeholder="ex.: 2026-0003, FHEMIG ou 10536"></label>
+  <div class="tab-rolagem"><table class="tab" id="pLista"><thead><tr><th>Número</th><th>Data</th><th>Tipo</th><th>Cliente</th><th class="num">Total</th><th>Situação</th><th>Pedido Fluxis</th><th>Quem fez</th><th></th></tr></thead><tbody></tbody></table></div>
 </details>
 
 <section class="card">
@@ -110,6 +112,8 @@
   <div class="prop-salvar">
     <label>Seu nome {{ m.info("Fica no histórico da proposta.") }}<input id="pAutor"></label>
     <label>Situação<select id="pSit"><option value="rascunho">Rascunho</option><option value="enviada">Enviada ao cliente</option><option value="ganha">Ganha</option><option value="perdida">Perdida</option></select></label>
+    <label class="so-ganha">Pedido Fluxis {{ m.info("Obrigatório para marcar a proposta como Ganha: número do pedido de venda lançado no Fluxis (aparece no topo do Pedido de Venda, ex.: 10536). Um pedido só pode ficar ligado a uma proposta.") }}<input id="pPedido" placeholder="nº do pedido de venda"></label>
+    <label class="so-ganha">Data do pedido<input id="pPedidoData" type="date"></label>
     <button type="button" class="prim" id="pSalvar">Salvar proposta</button>
   </div>
 </section>

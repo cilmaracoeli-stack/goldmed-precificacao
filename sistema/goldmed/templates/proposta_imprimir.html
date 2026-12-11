@@ -44,7 +44,7 @@
 <body>
 <div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button> <small>No destino da impressão, escolha "Salvar como PDF".</small></div>
 <div class="folha">
-  <div class="topo"><img src="/static/logo-goldmed.png" alt="GoldMed Import"><div class="num">Proposta nº <b>{{ d.numero }}</b><br>{{ tipos.get(d.tipo, d.tipo) }}</div></div>
+  <div class="topo"><img src="/static/logo-goldmed.png" alt="GoldMed Import"><div class="num">Proposta nº <b>{{ d.numero }}</b><br>{{ tipos.get(d.tipo, d.tipo) }}{% if d.pedido_fluxis %}<br>Pedido nº {{ d.pedido_fluxis }}{% endif %}</div></div>
   <div class="dest">À
 {% if d.destinatario_texto %}{{ d.destinatario_texto }}{% elif r.cliente %}{{ r.cliente.razao_social }}
 CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% endif %}</div>

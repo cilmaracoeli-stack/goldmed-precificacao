@@ -206,8 +206,16 @@ def salvar(P, c, autor):
     r = calcular(P, c)
     if r["bloqueio"] and (c.get("situacao") or "rascunho") != "rascunho":
         raise ValueError(r["bloqueio"])
+    ped = "".join(ch for ch in str(c.get("pedido_fluxis") or "") if ch.isalnum() or ch in "-/")
+    if c.get("situacao") == "ganha":
+        if not ped:
+            raise ValueError("Proposta ganha precisa do número do pedido de venda do Fluxis. Lance o pedido no Fluxis e informe o número no campo \"Pedido Fluxis\".")
+        outra = banco.proposta_do_pedido(ped)
+        if outra and outra["id"] != c.get("id"):
+            raise ValueError(f"O pedido Fluxis {ped} já está vinculado à proposta {outra['numero']}. Confira o número.")
+    c = {**c, "pedido_fluxis": ped or None}
     dados = {k: c.get(k) for k in ("id", "tipo", "cnpj", "modo", "uf", "tipo_cliente", "vendedor", "capag", "processo", "orgao", "destinatario_texto",
-                                   "condicoes", "itens", "situacao", "data")}
+                                   "condicoes", "itens", "situacao", "data", "pedido_fluxis", "pedido_fluxis_data")}
     dados["cliente_nome"] = (r["cliente"] or {}).get("razao_social") or c.get("destinatario_texto") or "—"
     dados["total"] = r["totais"]["total_un"]
     dados["calculo"] = r

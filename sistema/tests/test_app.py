@@ -288,3 +288,17 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
     assert s["numero"].endswith("-0002") and len(s["lista"]) == 2
     h = c.get(f"/propostas/{s['id']}/imprimir")
     assert h.status_code == 200 and "PROPOSTA COMERCIAL" in h.text and "CLINICA TESTE" in h.text and "DIFAL" in h.text
+
+
+def test_proposta_ganha_exige_pedido_fluxis(tmp_path, monkeypatch):
+    c = _base_clientes(tmp_path, monkeypatch)
+    prop = {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}], "situacao": "ganha"}
+    r = c.post("/api/propostas", json={"autor": "T", "proposta": prop})
+    assert r.status_code == 400 and "pedido" in r.json()["erro"]
+    s = c.post("/api/propostas", json={"autor": "T", "proposta": {**prop, "pedido_fluxis": "10536"}}).json()
+    assert s["lista"][0]["pedido_fluxis"] == "10536"
+    assert c.get("/api/propostas?q=10536").json()[0]["id"] == s["id"]
+    # o mesmo pedido não pode ir para outra proposta
+    r2 = c.post("/api/propostas", json={"autor": "T", "proposta": {**prop, "pedido_fluxis": "10536"}})
+    assert r2.status_code == 400 and s["numero"] in r2.json()["erro"]
+    assert "Pedido nº 10536" in c.get(f"/propostas/{s['id']}/imprimir").text

@@ -34,6 +34,8 @@ def _con():
     c.execute("""CREATE TABLE IF NOT EXISTS propostas (
         id INTEGER PRIMARY KEY AUTOINCREMENT, numero TEXT, tipo TEXT, cliente TEXT, total REAL, situacao TEXT,
         autor TEXT, criado_em TEXT, atualizado_em TEXT, dados TEXT NOT NULL)""")
+    if "pedido_fluxis" not in [r[1] for r in c.execute("PRAGMA table_info(propostas)")]:
+        c.execute("ALTER TABLE propostas ADD COLUMN pedido_fluxis TEXT")
     c.execute("""CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, dados TEXT NOT NULL, atualizado_em TEXT)""")
     return c
 
@@ -46,9 +48,9 @@ def salvar_proposta(dados, autor):
         if pid and c.execute("SELECT 1 FROM propostas WHERE id=?", (pid,)).fetchone():
             numero = c.execute("SELECT numero FROM propostas WHERE id=?", (pid,)).fetchone()[0]
             dados["numero"] = numero
-            c.execute("UPDATE propostas SET tipo=?, cliente=?, total=?, situacao=?, autor=?, atualizado_em=?, dados=? WHERE id=?",
+            c.execute("UPDATE propostas SET tipo=?, cliente=?, total=?, situacao=?, autor=?, atualizado_em=?, dados=?, pedido_fluxis=? WHERE id=?",
                       (dados.get("tipo"), dados.get("cliente_nome"), dados.get("total"), dados.get("situacao") or "rascunho", autor, agora,
-                       json.dumps(dados, ensure_ascii=False), pid))
+                       json.dumps(dados, ensure_ascii=False), dados.get("pedido_fluxis") or None, pid))
         else:
             ano = agora[:4]
             n = c.execute("SELECT COUNT(*) FROM propostas WHERE numero LIKE ?", (ano + "-%",)).fetchone()[0] + 1
@@ -59,14 +61,22 @@ def salvar_proposta(dados, autor):
                              json.dumps(dados, ensure_ascii=False)))
             pid = cur.lastrowid
             dados["id"] = pid
-            c.execute("UPDATE propostas SET dados=? WHERE id=?", (json.dumps(dados, ensure_ascii=False), pid))
+            c.execute("UPDATE propostas SET dados=?, pedido_fluxis=? WHERE id=?", (json.dumps(dados, ensure_ascii=False), dados.get("pedido_fluxis") or None, pid))
     return pid, numero
 
 
-def listar_propostas(limite=200):
+def listar_propostas(limite=200, q=""):
+    q = f"%{(q or '').strip()}%"
     with _con() as c:
-        rs = c.execute("SELECT id, numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em FROM propostas ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
-    return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em"), r)) for r in rs]
+        rs = c.execute("SELECT id, numero, tipo, cliente, total, situacao, autor, criado_em, atualizado_em, pedido_fluxis FROM propostas "
+                       "WHERE numero LIKE ? OR cliente LIKE ? OR IFNULL(pedido_fluxis,'') LIKE ? ORDER BY id DESC LIMIT ?", (q, q, q, limite)).fetchall()
+    return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em", "pedido_fluxis"), r)) for r in rs]
+
+
+def proposta_do_pedido(pedido):
+    with _con() as c:
+        r = c.execute("SELECT id, numero FROM propostas WHERE pedido_fluxis=?", (pedido,)).fetchone()
+    return {"id": r[0], "numero": r[1]} if r else None
 
 
 def obter_proposta(pid):
