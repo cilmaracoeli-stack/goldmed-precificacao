@@ -5,7 +5,7 @@ CAMPOS = {
     "federais.cbs_referencia_senado": "Apenas informativo: a alíquota de referência publicada pelo Senado. Não entra no cálculo. Serve para comparar com a alíquota em uso.",
     "federais.ibs_teste": "IBS de teste de 2027 (0,1%). Só entra no preço se a opção ao lado, 'IBS entra no preço', estiver marcada.",
     "federais.ibs_no_preco": "Marque apenas se a contabilidade orientar a destacar e cobrar o IBS de teste na nota. Hoje fica desmarcado.",
-    "federais.irpj_csll_no_preco": "Marcado (padrão): IRPJ e CSLL entram como custo no preço. Desmarcado: saem do preço, o que dá mais competitividade, porque não há previsão de lucro real em 2027 (taxas bancárias altas). Risco: se o financeiro não comprovar o prejuízo, esses impostos serão devidos e a margem cai cerca de 2,2% da receita. Validar com a Teresinha antes de desmarcar.",
+    "federais.irpj_csll_no_preco": "Caixa \"Excluir\" desmarcada (padrão): IRPJ e CSLL entram como custo no preço. Marcada: saem do preço, o que dá mais competitividade, porque não há previsão de lucro real em 2027 (taxas bancárias altas). Risco: se o financeiro não comprovar o prejuízo, esses impostos serão devidos e a margem cai cerca de 2,2% da receita. Validar com a Teresinha antes de excluir. Pode incluir de novo a qualquer momento desmarcando a caixa.",
     "federais.irpj": "Percentual sobre a receita reservado para o Imposto de Renda. Entra como custo dentro do preço.",
     "federais.csll": "Percentual sobre a receita reservado para a CSLL. Entra como custo dentro do preço.",
     "federais.redutor_compras_gov": "Desconto da CBS nas vendas para a administração pública direta, autarquias e fundações. Vale mesmo para itens fora dos anexos.",

@@ -49,9 +49,15 @@
       {{ m.campo("federais.cbs_referencia_senado", "CBS · referência do Senado (09/12/2026)", P.federais.cbs_referencia_senado, ajuda="PRS 76/2026: 10,5% = CBS 10,4% + IBS 0,1%") }}
       {{ m.campo("federais.ibs_teste", "IBS de teste 2027", P.federais.ibs_teste) }}
       {{ m.campo("federais.ibs_no_preco", "IBS entra no preço", P.federais.ibs_no_preco, "bool", "Destacar e cobrar o IBS de teste (hoje: não)") }}
-      {{ m.campo("federais.irpj_csll_no_preco", "IRPJ e CSLL entram no preço", P.federais.irpj_csll_no_preco, "bool", "Desmarcar só se a Teresinha confirmar o prejuízo fiscal em 2027") }}
+    </div>
+    <div class="irpj-box{% if not P.federais.irpj_csll_no_preco %} excluido{% endif %}" id="irpjBox">
       {{ m.campo("federais.irpj", "IRPJ sobre a receita", P.federais.irpj) }}
       {{ m.campo("federais.csll", "CSLL sobre a receita", P.federais.csll) }}
+      <div class="campo validar irpj-excluir">
+        <span class="rot">IRPJ e CSLL no preço de venda {{ m.info(textos.get("federais.irpj_csll_no_preco")) }} <em class="tag" title="Ponto de validação com a Teresinha">validar com a Teresinha</em></span>
+        <label class="chk forte"><input type="checkbox" id="irpjExcluir" data-path="federais.irpj_csll_no_preco" data-tipo="bool_inv" {% if not P.federais.irpj_csll_no_preco %}checked{% endif %}> <b>Excluir IRPJ e CSLL do preço</b></label>
+        <small id="irpjEstado">{% if P.federais.irpj_csll_no_preco %}Hoje: <b>incluídos</b> na composição do preço. Marque a caixa para excluir; desmarque para incluir de novo a qualquer momento.{% else %}Hoje: <b>excluídos</b> do preço. Desmarque a caixa para incluir de novo.{% endif %} Salve para valer.</small>
+      </div>
     </div>
     <h3>Reduções da LC 214/2025 · produtos para saúde</h3>
     <p class="exp">Cada produto é enquadrado em uma linha desta tabela pelo NCM (o cadastro de produtos vem na próxima etapa). Os produtos <b>importados diretamente pela GoldMed</b> pagam a <b>alíquota geral</b>; só alguns itens nacionais (Cirúrgica Fernandes, Membracel, Helianto) estão no <b>Anexo IV</b>.</p>
@@ -415,6 +421,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script>document.getElementById("irpjExcluir").addEventListener("change",function(){var b=document.getElementById("irpjBox");b.classList.toggle("excluido",this.checked);document.getElementById("irpjEstado").innerHTML=this.checked?"Marcado: IRPJ e CSLL <b>saem</b> do preço. Clique em salvar para valer; desmarque para incluir de novo.":"Desmarcado: IRPJ e CSLL <b>entram</b> no preço. Clique em salvar para valer.";});</script>
 <script>const PADROES = {{ padroes|tojson }}; const ATUAIS = {{ P|tojson }}; let FORNECEDORES = {{ fornecedores|tojson }};</script>
 <script src="/static/app.js"></script>
 {% endblock %}

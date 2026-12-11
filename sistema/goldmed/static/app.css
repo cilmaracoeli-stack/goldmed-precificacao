@@ -202,3 +202,8 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .sku-acoes{display:flex;gap:8px;align-items:center;margin-bottom:8px}.novo-sku{margin:0 0 10px;font-size:12.5px}.novo-sku summary{color:var(--marinho);font-weight:600}
 .sku-lista .cadforn-novo label{flex:1 1 120px}.sku-lista .cadforn-novo label.largo{flex:1 1 100%}
 #tabSku input.mini{width:58px}#tabSku td,#tabSku th{padding-left:6px;padding-right:6px}.sku-editor{min-width:0;overflow-x:auto}
+
+.irpj-box{display:grid;grid-template-columns:1fr 1fr 2fr;gap:14px;align-items:start;border:1px solid #E5E7EB;border-left:4px solid var(--vermelho,#ED3237);border-radius:6px;padding:10px 12px;margin:10px 0 14px;background:#FFFBFB}
+.irpj-box.excluido .campo:not(.irpj-excluir) input{text-decoration:line-through;color:#9CA3AF}
+.irpj-box .chk.forte{font-size:14px;padding:6px 8px;background:#fff;border:1px solid #F5B5B7;border-radius:5px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+@media (max-width:1100px){.irpj-box{grid-template-columns:1fr 1fr}.irpj-box .irpj-excluir{grid-column:1/-1}}

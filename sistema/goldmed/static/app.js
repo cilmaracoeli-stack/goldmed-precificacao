@@ -8,6 +8,7 @@
   function ler(el) {
     const t = el.dataset.tipo;
     if (t === "bool") return el.checked;
+    if (t === "bool_inv") return !el.checked; // caixa "excluir": marcada = fora do preço
     if (t === "txt") return el.value;
     const n = parseFloat(el.value);
     if (!isFinite(n)) return 0;
