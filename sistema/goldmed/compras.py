@@ -103,24 +103,64 @@ def _pct(v):
     return v / 100 if v > 1 else v
 
 
+def _alnum(t):
+    return re.sub(r"[^A-Z0-9]", "", _norm(t).upper())
+
+
+def _alnum_esp(t):
+    return re.sub(r"[^A-Z0-9 ]", " ", _norm(t).upper())
+
+
+def _numeros(t):
+    """Números da descrição (medidas, volumes): '5,0 x 7,5 cm' -> {'5', '7.5'}."""
+    out = set()
+    for n in re.findall(r"\d+(?:[.,]\d+)?", str(t or "")):
+        v = float(n.replace(",", "."))
+        out.add(f"{v:g}")
+    return out
+
+
 def _achar(prods, forn, d):
-    """SKU informado > código do fornecedor (mesmo fornecedor) > descrição igual (mesmo fornecedor)."""
+    """SKU informado > código do fornecedor > código no início da descrição do SKU > descrição igual > descrição parecida
+    (sempre dentro do mesmo fornecedor). A pessoa pode trocar o SKU na prévia."""
+    import difflib
     sku = re.sub(r"\s", "", str(d.get("sku") or ""))
     if sku:
         p = prods.get(sku)
-        return (p, "SKU") if p else (None, "SKU novo")
+        return (p, "SKU informado") if p else (None, "SKU novo")
     nf = _norm(forn)
-    do_forn = [p for p in prods.values() if _norm(p.get("fornecedor")) == nf]
-    cf = _norm(d.get("codigo_fornecedor"))
+    do_forn = [p for p in prods.values() if _norm(p.get("fornecedor")) == nf and not p.get("fora_da_lista")]
+    cf = _alnum(d.get("codigo_fornecedor"))
     if cf:
         for p in do_forn:
-            if _norm(p.get("codigo_fornecedor")) == cf:
+            if _alnum(p.get("codigo_fornecedor")) == cf:
                 return p, "código do fornecedor"
+        if len(cf) >= 4:
+            for p in do_forn:
+                if _alnum(re.split(r"\s+-\s+|\s", _norm(p.get("descricao")) or "")[0]) == cf:
+                    return p, "código do fornecedor na descrição do SKU"
     ds = _norm(d.get("descricao"))
     if ds:
         for p in do_forn:
             if _norm(p.get("descricao")) == ds:
                 return p, "descrição"
+        a = _alnum(ds)
+        for p in do_forn:
+            if len(a) >= 8 and _alnum(p.get("descricao")).startswith(a):
+                return p, "descrição igual no início"
+        pal = {w for w in re.findall(r"[A-Z0-9]{3,}", _alnum_esp(ds)) if w not in ("COM", "PARA", "SEM", "DAS", "DOS")}
+        cont = [p for p in do_forn if pal and pal <= set(re.findall(r"[A-Z0-9]{3,}", _alnum_esp(p.get("descricao"))))]
+        if len(cont) == 1:
+            return cont[0], "todas as palavras da descrição · confira"
+        na = _numeros(ds)
+        nota = []
+        for p in do_forn:
+            if not na <= _numeros(p.get("descricao")):  # medidas e quantidades precisam bater (7,5x10 ≠ 10x15)
+                continue
+            nota.append((difflib.SequenceMatcher(None, a, _alnum(p.get("descricao"))).ratio() + (0.02 if p.get("nf_valor") else 0), p))
+        nota.sort(key=lambda x: -x[0])
+        if nota and nota[0][0] >= 0.6 and (len(nota) == 1 or nota[0][0] - nota[1][0] >= 0.05):
+            return nota[0][1], f"descrição parecida ({min(nota[0][0], 1):.0%}) · confira"
     return None, None
 
 
@@ -195,10 +235,17 @@ def previa(P, fornecedor, itens):
         mud = [k for k in limpos if (p or {}).get(k) != limpos[k] and not (vazio((p or {}).get(k)) and vazio(limpos[k]))]
         if p is None:  # item novo: mostra só o que importa para o preço
             mud = [k for k in ("nf_valor", "aliq_icms_compra", "ipi", "st", "ncm", "un", "enquadramento") if k in mud]
+        conferir = bool(como and "confira" in como)
+        if p is not None and preco and p.get("nf_valor"):
+            r = preco / p["nf_valor"]
+            if r > 3 or r < 1 / 3:
+                conferir = True
+                avisos.append(f"Unidade diferente? O cadastro está em {p.get('un') or 'un'} a R$ {motor._brl(p['nf_valor'])} e a proposta em "
+                              f"{d.get('un') or 'un'} a R$ {motor._brl(preco)}. Confira a embalagem antes de aplicar.")
         status = "erro" if erros else ("novo" if p is None else ("atualiza" if mud else "igual"))
         ref_a, ref_d = _preco_ref(P, p) if p else None, (_preco_ref(P, depois) if not erros else None)
         out.append({
-            "n": i + 1, "entrada": d, "status": status, "como": como, "sku": (p or {}).get("codigo") or re.sub(r"\s", "", str(d.get("sku") or "")),
+            "n": i + 1, "entrada": d, "status": status, "como": como, "conferir": conferir, "sku": (p or {}).get("codigo") or re.sub(r"\s", "", str(d.get("sku") or "")),
             "descricao": (p or {}).get("descricao") or d.get("descricao"), "erros": erros, "avisos": avisos,
             "mudancas": [{"campo": k, "rotulo": skus.CAMPOS_CADASTRO.get(k, k), "antes": (p or {}).get(k), "depois": limpos[k]} for k in mud],
             "campos": limpos, "enquadramento_proposto": enq, "enquadramento_texto": enq_txt, "trib_validada": trib_validada,
@@ -252,3 +299,164 @@ def aplicar(P, cab, escolhas, autor):
              "gravados": gravados, "novos": novos, "atualizados": atualizados}
     pid = banco.salvar_proposta_fornecedor(dados, autor.strip())
     return {"id": pid, "novos": novos, "atualizados": atualizados, "gravados": gravados}
+
+
+# ---------------- leitura de PDF de proposta / pedido / cotação do fornecedor (Cilmara 11/12) ----------------
+# Modelos testados: Cirúrgica Fernandes (Proposta de Venda), Vuelo (Pedido), Helianto (Cotação de Vendas SAP).
+UNIDADES = {"UN", "UND", "UNID", "CX", "CAIXA", "PT", "PCT", "PACOTE", "PC", "PCS", "FR", "FRASCO", "KIT", "RL", "ROLO", "GL", "GALAO",
+            "SC", "SACO", "TB", "TUBO", "BL", "BLISTER", "EMB", "AMP", "ENV", "ENVELOPE", "LT", "LATA", "PAR", "JG", "BD", "DZ"}
+RODAPE = ("total", "valor liquido", "valor líquido", "representante", "peso", "subtotal", "observa", "condi", "frete", "tipo de frete", "(=)")
+GOLDMED_CNPJ = "28215470"
+
+
+def _br(t):
+    """Número no formato brasileiro (1.400,00 / 10,50000 / 100 / 0.00). None se não for número."""
+    t = t.strip().replace("R$", "")
+    if not re.fullmatch(r"-?[\d.,]+", t) or not re.search(r"\d", t):
+        return None
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif t.count(".") > 1 or re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _linhas_pdf(bruto):
+    """Palavras do PDF agrupadas em linhas (com posição x de cada palavra)."""
+    import io
+    import pdfplumber
+    out = []
+    with pdfplumber.open(io.BytesIO(bruto)) as pdf:
+        for pg in pdf.pages:
+            ws = sorted(pg.extract_words(), key=lambda w: (round(w["top"]), w["x0"]))
+            atual, topo = [], None
+            for w in ws:
+                if topo is not None and abs(w["top"] - topo) > 3:
+                    out.append(sorted(atual, key=lambda x: x["x0"])); atual = []
+                if not atual:
+                    topo = w["top"]
+                atual.append(w)
+            if atual:
+                out.append(sorted(atual, key=lambda x: x["x0"]))
+    return out
+
+
+def _cabecalho(linha):
+    t = _norm(" ".join(w["text"] for w in linha))
+    return ("codigo" in t or "cod" in t.split()) and ("unit" in t or "vlr. unit" in t or "unitario" in t)
+
+
+def _col(cab, *nomes):
+    """Faixa x da coluna do cabeçalho cujo rótulo começa com um dos nomes."""
+    for w in cab:
+        n = _norm(w["text"]).replace("%", "")
+        if any(n == x or n.startswith(x) for x in nomes):
+            return (w["x0"], w["x1"])
+    return None
+
+
+def _na_coluna(linha, faixa, folga=12):
+    if not faixa:
+        return None
+    for w in linha:
+        c = (w["x0"] + w["x1"]) / 2
+        if faixa[0] - folga <= c <= faixa[1] + folga:
+            return w["text"]
+    return None
+
+
+def _item_da_linha(linha, cab):
+    toks = [w["text"] for w in linha]
+    nums = [(i, _br(t)) for i, t in enumerate(toks)]
+    nums = [(i, v) for i, v in nums if v is not None and v > 0]
+    melhor = None
+    for it, t in nums:  # quantidade × unitário = total
+        for iq, q in nums:
+            for iu, u in nums:
+                if len({it, iq, iu}) < 3 or not (it > iu):
+                    continue
+                if abs(q * u - t) <= max(0.02, t * 0.002):
+                    cand = (t, -abs(iu - it), iq, iu, it, q, u)
+                    if melhor is None or cand > melhor:
+                        melhor = cand
+    if not melhor:
+        return None
+    _, _, iq, iu, it, q, u = melhor
+    tem_n = _norm(cab[0]["text"]).startswith("n") if cab else False
+    i0 = 1 if (tem_n and re.fullmatch(r"\d{1,4}", toks[0]) and len(toks) > 1) else 0
+    codigo = toks[i0]
+    usados = {iq, iu, it}
+    iun = next((j for j in (iq - 1, iq + 1) if 0 <= j < len(toks) and toks[j].upper().strip(".") in UNIDADES and j not in usados), None)
+    desc = []
+    for j in range(i0 + 1, len(toks)):
+        if j in usados or toks[j] == "R$" or j == iun:
+            if desc:
+                break
+            continue
+        desc.append(toks[j])
+    d = {"codigo_fornecedor": codigo, "descricao": " ".join(desc), "un": toks[iun] if iun is not None else "", "qtd": q, "preco": u}
+    icms = _na_coluna(linha, _col(cab, "icms", "icm", "aliq icms"))
+    ipi = _na_coluna(linha, _col(cab, "ipi"))
+    if icms is not None and _br(icms) is not None:
+        d["icms"] = _br(icms)
+    vlr_ipi = _col(cab, "vlr. ipi", "vl. ipi")
+    if ipi is not None:
+        v = _br(ipi) if ipi != "-" else 0.0
+        hdr = next((w for w in cab if _norm(w["text"]).replace("%", "").startswith("ipi")), None)
+        prev = cab[cab.index(hdr) - 1]["text"] if hdr and cab.index(hdr) > 0 else ""
+        if v is not None:
+            d["ipi"] = (v / (q * u) * 100 if q * u else 0) if _norm(prev).startswith("vl") else v
+    ccl = _na_coluna(linha, _col(cab, "cclass", "classtrib"))
+    if ccl and re.fullmatch(r"\d{6}", ccl):
+        d["cclass"] = ccl
+    m = re.search(r"\b(\d{4}\.?\d{2}\.?\d{2})\b", " ".join(toks))
+    if m:
+        d["ncm"] = re.sub(r"\D", "", m.group(1))
+    return d
+
+
+def ler_pdf(bruto):
+    """Itens e dados do cabeçalho de uma proposta/pedido/cotação em PDF."""
+    linhas = _linhas_pdf(bruto)
+    texto = "\n".join(" ".join(w["text"] for w in l) for l in linhas)
+    itens, cab = [], None
+    for l in linhas:
+        txt = _norm(" ".join(w["text"] for w in l))
+        if _cabecalho(l):
+            cab = l
+            continue
+        if cab is None:
+            continue
+        it = _item_da_linha(l, cab)
+        if it:
+            itens.append(it)
+            continue
+        if not itens:
+            continue
+        if txt.startswith("ncm"):
+            m = re.search(r"(\d{4}\.?\d{2}\.?\d{2})", txt)
+            if m:
+                itens[-1]["ncm"] = re.sub(r"\D", "", m.group(1))
+            continue
+        if any(txt.startswith(r) for r in RODAPE):
+            cab = None  # fim da tabela de itens
+            continue
+        if not any(_br(w["text"]) for w in l) and len(txt) < 60:  # continuação da descrição
+            itens[-1]["descricao"] = (itens[-1]["descricao"] + " " + " ".join(w["text"] for w in l)).strip()
+    for it in itens:
+        for k in ("preco", "icms", "ipi", "qtd"):
+            if isinstance(it.get(k), float):
+                it[k] = f"{it[k]:.6f}".rstrip("0").rstrip(".").replace(".", ",")
+    # cabeçalho: fornecedor pelo CNPJ, número e validade
+    cnpjs = [re.sub(r"\D", "", c) for c in re.findall(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}", texto)]
+    cnpj = next((c for c in cnpjs if not c.startswith(GOLDMED_CNPJ)), None)
+    num = None
+    for pad in (r"N[úu]mero\s+([A-Z]?\d[\w.\-/]*)", r"PEDIDO-?\s*([\d.]+)", r"N[ºo°]\.?\s*Doc\.?.*?\n\s*([\d.]+)", r"Proposta\s*n?[ºo°]?\s*([A-Z]?\d[\w.\-/]*)"):
+        m = re.search(pad, texto, re.I | re.S)
+        if m:
+            num = m.group(1); break
+    val = re.search(r"Validade.*?\n.*?(\d{2}/\d{2}/\d{4})(?!.*\d{2}/\d{2}/\d{4})", texto)
+    return {"itens": itens, "cnpj_fornecedor": cnpj, "numero": num, "validade": val.group(1) if val else None}

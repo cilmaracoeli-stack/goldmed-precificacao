@@ -348,13 +348,22 @@ def tela_compras(request: Request):
 async def api_compras_ler(request: Request):
     """Lê a planilha do fornecedor: texto colado (Excel/CSV) ou arquivo .xlsx."""
     bruto = await request.body()
+    meta = {}
     try:
-        itens = compras.ler_xlsx(bruto) if bruto[:2] == b"PK" else compras.ler_texto(bruto.decode("utf-8", errors="ignore"))
+        if bruto[:5] == b"%PDF-":
+            meta = compras.ler_pdf(bruto)
+            itens = meta.pop("itens")
+            cnpj = meta.get("cnpj_fornecedor")
+            f = next((x for x in fornecedores.listar() if cnpj and "".join(ch for ch in str(x.get("cnpj") or "") if ch.isdigit()) == cnpj), None)
+            meta["fornecedor"] = f["razao_social"] if f else None
+        else:
+            itens = compras.ler_xlsx(bruto) if bruto[:2] == b"PK" else compras.ler_texto(bruto.decode("utf-8", errors="ignore"))
     except Exception as e:  # arquivo ilegível
         return JSONResponse({"erro": f"Não foi possível ler o arquivo: {e}"}, status_code=400)
     if not itens:
-        return JSONResponse({"erro": "Nenhum item encontrado. A planilha precisa ter ao menos descrição (ou código) e preço."}, status_code=400)
-    return {"itens": itens}
+        return JSONResponse({"erro": "Nenhum item encontrado. No PDF, a tabela de itens precisa ter código, quantidade, valor unitário e valor total; "
+                                     "na planilha, ao menos descrição (ou código) e preço."}, status_code=400)
+    return {"itens": itens, **meta}
 
 
 @app.post("/api/compras/previa")

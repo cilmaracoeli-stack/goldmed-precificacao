@@ -12,11 +12,17 @@
   async function ler(corpo) {
     const r = await fetch("/api/compras/ler", { method: "POST", body: corpo }); const d = await r.json();
     if (!r.ok) { msg(d.erro, "erro"); return false; }
-    itens = d.itens; return true;
+    itens = d.itens;
+    if (d.fornecedor) $("#cForn").value = d.fornecedor;
+    if (d.numero) $("#cNum").value = d.numero;
+    if (d.validade) $("#cVal").value = d.validade;
+    if (d.cnpj_fornecedor && !d.fornecedor) msg(`CNPJ do fornecedor no PDF (${d.cnpj_fornecedor}) não está no cadastro de fornecedores: escolha o fornecedor na lista.`, "erro");
+    return true;
   }
   async function conferir() {
     if (!$("#cForn").value.trim()) { msg("Escolha o fornecedor da proposta.", "erro"); $("#cForn").focus(); return; }
-    if ($("#cCola").value.trim() && !(await ler($("#cCola").value))) return;
+    const cola = $("#cCola").value.trim();
+    if (cola && cola !== conferir.ultima) { if (!(await ler(cola))) return; conferir.ultima = cola; }
     if (!itens.length) { msg("Cole as linhas da planilha do fornecedor ou envie o arquivo.", "erro"); return; }
     const r = await fetch("/api/compras/previa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fornecedor: $("#cForn").value, itens }) });
     const d = await r.json(); if (!r.ok) { msg(d.erro, "erro"); return; }
@@ -34,12 +40,17 @@
       const trib = l.trib_validada ? `<span class="chip ok">validado</span> ${esc(l.enquadramento_texto)}` : `${l.entrada.cclass ? `<span class="chip alerta-chip">cClassTrib ${esc(l.entrada.cclass)} a conferir</span><br>` : ""}<select class="c-enq">${opts}</select><br><small>atual: ${esc(NOMES[l.enquadramento_atual] || "—")}</small>`;
       const ra = l.ref_antes || {}, rd = l.ref_depois || {};
       const aviso = [...l.erros.map((e) => `<div class="alerta-txt">${esc(e)}</div>`), ...l.avisos.map((a) => `<div><small>${esc(a)}</small></div>`)].join("");
-      return `<tr data-n="${l.n}" class="${l.status === "erro" ? "bloq" : ""}"><td class="c"><input type="checkbox" class="c-ap" ${l.status === "novo" || l.status === "atualiza" ? "checked" : ""} ${l.status === "erro" ? "disabled" : ""}></td>
+      return `<tr data-n="${l.n}" class="${l.status === "erro" ? "bloq" : ""}"><td class="c"><input type="checkbox" class="c-ap" ${(l.status === "novo" || l.status === "atualiza") && !l.conferir ? "checked" : ""} ${l.status === "erro" ? "disabled" : ""}></td>
         <td>${l.n}</td><td><span class="chip ${cl}">${rt}</span>${l.como && l.status !== "novo" ? `<br><small>achado por ${esc(l.como)}</small>` : ""}</td>
-        <td>${l.status === "novo" ? `<input class="mini c-sku" value="${esc(l.sku)}" placeholder="SKU Fluxis">` : `<a href="/margens-sku?sku=${encodeURIComponent(l.sku)}" target="_blank">${esc(l.sku)}</a>`}</td>
-        <td>${esc(l.descricao)}${aviso}</td><td>${mud}</td><td>${trib}</td>
+        <td><input class="mini c-sku" value="${esc(l.sku)}" placeholder="SKU Fluxis" title="Troque para o SKU certo, se o sistema achou outro (ou não achou)">${l.status !== "novo" && l.sku ? `<br><a href="/margens-sku?sku=${encodeURIComponent(l.sku)}" target="_blank"><small>abrir cadastro</small></a>` : ""}</td>
+        <td>${esc(l.descricao)}${l.status !== "novo" && l.entrada.descricao && l.entrada.descricao !== l.descricao ? `<br><small>no fornecedor: ${esc(l.entrada.codigo_fornecedor || "")} ${esc(l.entrada.descricao)} · ${esc(l.entrada.un || "")}</small>` : ""}${aviso}</td><td>${mud}</td><td>${trib}</td>
         <td class="num">${R(ra.hosp_mg)} → <b>${R(rd.hosp_mg)}</b>${seta(ra.hosp_mg, rd.hosp_mg)}</td><td class="num">${R(ra.dist_sp)} → <b>${R(rd.dist_sp)}</b>${seta(ra.dist_sp, rd.dist_sp)}</td></tr>`;
     }).join("");
+    document.querySelectorAll("#cTab .c-sku").forEach((inp) => inp.addEventListener("change", () => {
+      const tr = inp.closest("tr"), l = prev.linhas.find((x) => x.n === +tr.dataset.n);
+      itens[l.n - 1].sku = inp.value.trim();
+      conferir();
+    }));
     $("#cGravar").disabled = !diretoria();
     $("#cBloq").classList.toggle("oculto", diretoria());
   }

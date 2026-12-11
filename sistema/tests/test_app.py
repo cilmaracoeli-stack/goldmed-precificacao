@@ -470,3 +470,32 @@ def test_cadastro_produto_e_proposta_fornecedor(tmp_path, monkeypatch):
     c.cookies.set("gm_perfil", "comercial.x")
     monkeypatch.setattr(__import__("goldmed.acesso", fromlist=["x"]), "SENHA", "s")
     assert c.post("/api/compras/aplicar", json={}).status_code == 403
+
+
+def test_le_pdf_de_proposta_do_fornecedor():
+    """Cilmara 11/12: o fornecedor manda a proposta em PDF (layout tipo Cirúrgica Fernandes)."""
+    import io
+    import pytest
+    pytest.importorskip("pdfplumber")
+    rl = pytest.importorskip("reportlab.pdfgen.canvas")
+    from goldmed import compras
+    buf = io.BytesIO()
+    c = rl.Canvas(buf)
+    c.setFont("Helvetica", 7)
+    c.drawString(40, 800, "Proposta de Venda - Número S999001")
+    c.drawString(40, 790, "CNPJ: 61.418.042/0001-31   Cliente CNPJ 28.215.470/0001-91")
+    y = 760
+    for x, t in [(40, "N°"), (60, "Código"), (110, "Descrição"), (260, "Un"), (285, "Qtd"), (320, "Vl. Unitário"), (380, "Vl. Total"), (430, "%ICMS"), (465, "%IPI")]:
+        c.drawString(x, y, t)
+    for y, linha in [(748, [(40, "10"), (60, "IVFS.67"), (110, "CURATIVO TRANSP. IV 6X7CM CX/100"), (260, "CX"), (285, "32"), (320, "R$ 59,40000"), (380, "R$ 1.900,80"), (432, "4,00"), (467, "0")]),
+                     (740, [(110, "PHARMAPORE")]),
+                     (700, [(40, "Valor Líquido R$ 1.900,80")])]:
+        for x, t in linha:
+            c.drawString(x, y, t)
+    c.save()
+    r = compras.ler_pdf(buf.getvalue())
+    assert r["cnpj_fornecedor"] == "61418042000131" and r["numero"] == "S999001"
+    (it,) = r["itens"]
+    assert it["codigo_fornecedor"] == "IVFS.67" and it["un"] == "CX" and it["preco"] == "59,4" and it["icms"] == "4" and it["ipi"] == "0"
+    assert it["descricao"] == "CURATIVO TRANSP. IV 6X7CM CX/100 PHARMAPORE"
+    assert compras._br("1.400,00") == 1400 and compras._br("0.00") == 0 and compras._br("100") == 100
