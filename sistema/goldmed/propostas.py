@@ -44,10 +44,13 @@ CONDICOES_DISTRIBUIDOR = {
 def assinatura(P, dados, emp):
     """Quem assina a proposta: o representante/vendedor escolhido (Cilmara 11/12) ou, sem ele, o assinante da empresa."""
     nome = (dados.get("vendedor_nome") or "").strip()
-    if not nome or nome.lower() == (emp.get("assinante") or "").strip().lower():
+    ass = (emp.get("assinante") or "").lower().split()
+    if not nome or (ass and all(w in nome.lower().split() for w in ass)):  # "Cilmara Coeli Moraes Lage" = assinante
         return {"nome": emp.get("assinante"), "cargo": emp.get("cargo"), "documento": emp.get("documento_assinante")}
     pf = perfil_do_vendedor(P, nome)
-    cargo = next((x["nome"] for x in P["comissoes"]["perfis"] if x["id"] == pf), "Representante comercial") if pf else "Representante comercial"
+    cargo = next((x["nome"] for x in P["comissoes"]["perfis"] if x["id"] == pf), "") if pf else ""
+    if not cargo:  # fora dos perfis: usa o perfil de comissão escolhido na proposta
+        cargo = next((x["nome"] for x in P["comissoes"]["perfis"] if x["id"] == dados.get("vendedor")), "Comercial")
     return {"nome": nome, "cargo": cargo, "documento": ""}
 
 
@@ -81,27 +84,41 @@ def pedido_minimo(P, uf, cliente=None):
     return pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras"))
 
 
-PERFIS_LISTA_VENDEDOR = ("representante", "externo")
-
-
 def lista_vendedores(P):
-    """Representantes e vendedores externos (nomes em Parâmetros > Comissão > "Quem está neste perfil").
-    Na Diretoria, quem faz a proposta escolhe o vendedor nesta lista (Cilmara 11/12)."""
-    out = []
+    """Todos os vendedores para o campo "Vendedor responsável" (Cilmara 11/12: na Diretoria, qualquer vendedor):
+    nomes dos perfis de comissão (Parâmetros > "Quem está neste perfil"), vendedores do cadastro de clientes do Fluxis
+    e nomes já usados em propostas. Quem não está em perfil nenhum fica com o perfil de comissão escolhido na tela."""
+    out, vistos = [], set()
+    def add(nome, perfil, perfil_nome, origem):
+        k = nome.strip().lower()
+        if k and k not in vistos:
+            vistos.add(k)
+            out.append({"nome": nome.strip(), "perfil": perfil, "perfil_nome": perfil_nome, "origem": origem})
     for pf in P["comissoes"]["perfis"]:
-        if pf["id"] in PERFIS_LISTA_VENDEDOR:
-            for n in (pf.get("membros") or "").split(","):
-                if n.strip():
-                    out.append({"nome": n.strip(), "perfil": pf["id"], "perfil_nome": pf["nome"]})
+        for n in (pf.get("membros") or "").split(","):
+            add(n, pf["id"], pf["nome"], "perfil")
+    try:
+        for n in sorted(banco.vendedores_clientes(), key=lambda x: x.lower()):
+            if not perfil_do_vendedor(P, n):  # quem já está num perfil aparece pelo nome do perfil (ex.: "Evandro Hintz" = "Evandro")
+                add(n, None, "", "fluxis")
+        for n in banco.vendedores_propostas():
+            add(n, perfil_do_vendedor(P, n), "", "proposta")
+    except Exception:  # banco sem as tabelas (primeira carga)
+        pass
     return out
 
 
 def perfil_do_vendedor(P, nome):
-    """Perfil de comissão pelo nome (lista "Quem está neste perfil"); None se o nome não estiver em nenhum."""
-    n = (nome or "").strip().lower()
+    """Perfil de comissão pelo nome (lista "Quem está neste perfil"); aceita o nome completo do Fluxis
+    (ex.: "Evandro Hintz" casa com "Evandro"; "HOSMED DISTRIBUIDORA LTDA" com "Hosmed"). None se não achar."""
+    n = " ".join((nome or "").lower().split())
+    if not n:
+        return None
     for pf in P["comissoes"]["perfis"]:
-        if n and n in [x.strip().lower() for x in (pf.get("membros") or "").split(",")]:
-            return pf["id"]
+        for m in (pf.get("membros") or "").split(","):
+            m = " ".join(m.lower().split())
+            if m and (n == m or n.startswith(m + " ")):
+                return pf["id"]
     return None
 
 

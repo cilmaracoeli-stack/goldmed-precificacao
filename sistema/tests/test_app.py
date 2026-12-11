@@ -378,4 +378,34 @@ def test_proposta_vendedor_e_frete_cif_distribuidor(tmp_path, monkeypatch):
     assert "Pedido mínimo com frete incluso" not in html
     t = c.post("/api/tabela", json={"modo": "tipo", "tipo": "rev_atac", "uf": "SP", "q": "1108"}).json()
     assert t["contexto"]["pedido_minimo"] == 5000
+
     assert 'value="Evandro"' in c.get("/propostas").text  # lista de representantes/externos na Diretoria
+
+
+def test_vendedor_responsavel_qualquer_vendedor(tmp_path, monkeypatch):
+    """Cilmara 11/12: na Diretoria, o campo Vendedor responsável aceita qualquer vendedor (perfis + Fluxis + digitado)."""
+    import copy, json
+    from goldmed import propostas, padroes, clientes
+    P = copy.deepcopy(padroes.PADROES)
+    assert propostas.perfil_do_vendedor(P, "Evandro Hintz") == "representante"
+    assert propostas.perfil_do_vendedor(P, "HOSMED DISTRIBUIDORA LTDA") == "representante"
+    assert propostas.perfil_do_vendedor(P, "Fulana de Tal") is None
+    emp = propostas.empresa()
+    assert propostas.assinatura(P, {"vendedor_nome": "Cilmara Coeli Moraes Lage"}, emp)["nome"] == emp["assinante"]
+    a = propostas.assinatura(P, {"vendedor_nome": "Fulana de Tal", "vendedor": "interno"}, emp)
+    assert a["nome"] == "Fulana de Tal" and a["cargo"] == "Vendedor interno"
+    # vendedor do cadastro do Fluxis entra na lista e é sugerido pelo cliente
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "cli.json"))
+    (tmp_path / "cli.json").write_text(json.dumps([{"cnpj": "11222333000181", "razao_social": "CLINICA TESTE LTDA", "uf": "SP", "tipo_cliente": "clinica",
+                                                    "simples": "nao", "vendedor": "Fulana de Tal"}]), encoding="utf-8")
+    from goldmed import banco, skus
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "v.db"))
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "nao_existe.json"))
+    monkeypatch.setattr(clientes, "VENDAS_LOCAL", str(tmp_path / "nao_existe2.json"))
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    html = c.get("/propostas").text
+    assert 'value="Fulana de Tal"' in html and 'value="Evandro"' in html
+    r = c.post("/api/propostas/calcular", json={"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 1}]}).json()
+    assert r["cliente"]["vendedor_fluxis"] == "Fulana de Tal"

@@ -109,7 +109,7 @@ def listar(q="", limite=50):
 
 def resumo(c):
     return {k: c.get(k) for k in ("cnpj", "razao_social", "fantasia", "uf", "cidade", "tipo_cliente", "orgao_publico", "redutor_gov",
-                                  "cebas", "cebas_provavel", "cebas_conferido", "cebas_situacao", "simples", "simples_confirmado", "contribuinte", "isento_icms", "orgao_estadual_mg", "compras_2026")} | {"cnpj_fmt": formata_cnpj(c["cnpj"])}
+                                  "cebas", "cebas_provavel", "cebas_conferido", "cebas_situacao", "simples", "simples_confirmado", "contribuinte", "isento_icms", "orgao_estadual_mg", "compras_2026")} | {"cnpj_fmt": formata_cnpj(c["cnpj"]), "vendedor_fluxis": c.get("vendedor") or ""}
 
 
 def obter(cnpj):

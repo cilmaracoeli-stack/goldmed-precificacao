@@ -75,6 +75,14 @@ def listar_propostas(limite=200, q=""):
     return [dict(zip(("id", "numero", "tipo", "cliente", "total", "situacao", "autor", "criado_em", "atualizado_em", "pedido_fluxis", "vendedor_nome"), r)) for r in rs]
 
 
+def vendedores_clientes():
+    """Vendedores do cadastro de clientes do Fluxis (campo Vendedor), com o número de clientes de cada um."""
+    with _con() as c:
+        rs = c.execute("SELECT TRIM(json_extract(dados, '$.vendedor')), COUNT(*) FROM clientes "
+                       "WHERE IFNULL(TRIM(json_extract(dados, '$.vendedor')), '') <> '' GROUP BY 1").fetchall()
+    return dict(rs)
+
+
 def vendedores_propostas():
     """Nomes de vendedores já usados em propostas (sugestões do campo)."""
     with _con() as c:

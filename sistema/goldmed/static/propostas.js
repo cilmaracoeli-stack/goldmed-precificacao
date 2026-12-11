@@ -71,6 +71,8 @@
       const r = await post("/api/propostas/calcular", corpo()); const d = await r.json();
       if (!r.ok) { msg(d.erro, "erro"); $("#pContexto").innerHTML = `<p class="alerta-txt">${esc(d.erro)}</p>`; return; }
       res = d; contexto(); desenhar();
+      // cliente por CNPJ: sugere o vendedor do cadastro do Fluxis se o campo estiver vazio
+      if (!comercial && !$("#pVendNome").value && d.cliente && d.cliente.vendedor_fluxis) { $("#pVendNome").value = d.cliente.vendedor_fluxis; $("#pVendNome").dispatchEvent(new Event("change")); }
       // distribuidor: condição de pagamento própria (prazo até 60 dias, parcela mínima), trocada só se o texto ainda for o padrão
       const pag = $("#cPag"), dist = d.frete && d.frete.distribuidor;
       if (dist && pag.value === PR.pag_padrao) pag.value = PR.pag_distribuidor;
@@ -178,7 +180,7 @@
     const d = await (await fetch("/api/propostas/" + id)).json();
     st = { id: d.id, numero: d.numero, tipo: d.tipo, modo: d.modo || (d.cnpj ? "cnpj" : "tipo"), cnpj: d.cnpj, itens: d.itens || [] };
     $("#pUf").value = d.uf || "MG"; $("#pTipoCli").value = d.tipo_cliente || "hospital"; $("#pVend").value = d.vendedor || $("#pVend").value;
-    if (!comercial) { const s = $("#pVendNome"); if (d.vendedor_nome && ![...s.options].some((o) => o.value === d.vendedor_nome)) s.add(new Option(d.vendedor_nome, d.vendedor_nome)); s.value = d.vendedor_nome || ""; }
+    if (!comercial) $("#pVendNome").value = d.vendedor_nome || "";
     $("#pCapag").value = d.capag || "A"; $("#pProcesso").value = d.processo || ""; $("#pDestTexto").value = d.destinatario_texto || ""; $("#pData").value = d.data || "";
     $("#pSit").value = d.situacao || "rascunho"; $("#pPedido").value = d.pedido_fluxis || ""; $("#pPedidoData").value = d.pedido_fluxis_data || ""; ganha();
     const c = d.condicoes || {}; $("#cPag").value = c.pagamento || ""; $("#cEnt").value = c.entrega || ""; $("#cVal").value = c.validade || ""; $("#cObs").value = c.observacoes || "";
@@ -212,6 +214,6 @@
   function hoje() { $("#pData").value = new Date().toISOString().slice(0, 10); }
   $("#pAutor").value = localStorage.getItem("gm_autor") || "";
   if (comercial) { const f = () => { $("#pVendNome").value = $("#pAutor").value; }; f(); $("#pAutor").addEventListener("input", f); }
-  else $("#pVendNome").addEventListener("change", (e) => { const o = e.target.selectedOptions[0]; if (o && o.dataset.perfil) $("#pVend").value = o.dataset.perfil; calc(); });
+  else $("#pVendNome").addEventListener("change", (e) => { const v = PR.vendedores.find((x) => x.nome.toLowerCase() === e.target.value.trim().toLowerCase()); if (v && v.perfil) $("#pVend").value = v.perfil; calc(); });
   hoje(); visivel(); desenhar(); lista(); ganha();
 })();
