@@ -17,6 +17,7 @@
     if (d.fornecedor) $("#cForn").value = d.fornecedor;
     if (d.numero) $("#cNum").value = d.numero;
     if (d.validade) $("#cVal").value = d.validade;
+    if (d.data) $("#cData").value = d.data;
     if (d.cnpj_fornecedor && !d.fornecedor) msg(`CNPJ do fornecedor no PDF (${d.cnpj_fornecedor}) não está no cadastro de fornecedores: escolha o fornecedor na lista.`, "erro");
     return true;
   }
@@ -36,14 +37,15 @@
   function seta(a, b) { if (a == null || b == null) return ""; const v = b / a - 1; return Math.abs(v) < 0.0005 ? "" : ` <small class="${v > 0 ? "sobe" : "desce"}">(${v > 0 ? "+" : ""}${Pc(v)})</small>`; }
   function desenhar() {
     $("#cRes").classList.remove("oculto");
-    const s = prev.resumo; $("#cResumo").textContent = `${s.novo} novo(s) · ${s.atualiza} atualiza(m) · ${s.igual} sem mudança · ${s.erro} com erro`;
+    const s = prev.resumo; $("#cResumo").textContent = `${s.novo} novo(s) · ${s.atualiza} atualiza(m) · ${s.igual} sem mudança · ${s.erro} com erro` + (s.divergencias ? ` · ${s.divergencias} com DIVERGÊNCIA de parametrização (vêm desmarcados)` : "");
     $("#cTab tbody").innerHTML = prev.linhas.map((l) => {
       const [rt, cl] = ROT[l.status];
       const mud = l.mudancas.length ? l.mudancas.map((m) => `<div><b>${esc(m.rotulo)}:</b> ${fmtV(m.campo, m.antes)} → <b>${fmtV(m.campo, m.depois)}</b></div>`).join("") : '<span class="exp">—</span>';
       const opts = ['<option value="">manter</option>', ...CP.anexos.map((a) => `<option value="${a}">${esc(NOMES[a])}</option>`)].join("");
       const trib = l.trib_validada ? `<span class="chip ok">validado</span> ${esc(l.enquadramento_texto)}` : `${l.entrada.cclass ? `<span class="chip alerta-chip">cClassTrib ${esc(l.entrada.cclass)} a conferir</span><br>` : ""}<select class="c-enq">${opts}</select><br><small>atual: ${esc(NOMES[l.enquadramento_atual] || "—")}</small>`;
       const ra = l.ref_antes || {}, rd = l.ref_depois || {};
-      const aviso = [...l.erros.map((e) => `<div class="alerta-txt">${esc(e)}</div>`), ...l.avisos.map((a) => `<div><small>${esc(a)}</small></div>`)].join("");
+      const divh = (l.divergencias || []).length ? `<div class="diverg"><b>Divergência cadastro × fornecedor:</b>${l.divergencias.map((x) => `<div>${esc(x.campo)}: cadastro <b>${esc(x.cadastro)}</b> · fornecedor <b>${esc(x.fornecedor)}</b></div>`).join("")}</div>` : "";
+      const aviso = divh + [...l.erros.map((e) => `<div class="alerta-txt">${esc(e)}</div>`), ...l.avisos.map((a) => `<div><small>${esc(a)}</small></div>`)].join("");
       return `<tr data-n="${l.n}" class="${l.status === "erro" ? "bloq" : ""}"><td class="c"><input type="checkbox" class="c-ap" ${(l.status === "novo" || l.status === "atualiza") && !l.conferir ? "checked" : ""} ${l.status === "erro" ? "disabled" : ""}></td>
         <td>${l.n}</td><td><span class="chip ${cl}">${rt}</span>${l.como && l.status !== "novo" ? `<br><small>achado por ${esc(l.como)}</small>` : ""}</td>
         <td><input class="mini c-sku" value="${esc(l.sku)}" placeholder="SKU Fluxis" title="Troque para o SKU certo, se o sistema achou outro (ou não achou)">${l.status !== "novo" && l.sku ? `<br><a href="/margens-sku?sku=${encodeURIComponent(l.sku)}" target="_blank"><small>abrir cadastro</small></a>` : ""}</td>

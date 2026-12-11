@@ -226,10 +226,10 @@ def previa(P, fornecedor, itens):
             campos["ncm"] = d["ncm"]
         if d.get("codigo_fornecedor"):
             campos["codigo_fornecedor"] = d["codigo_fornecedor"]
-        if ccl:
+        if ccl and trib_validada:  # cClassTrib não validado fica só como divergência, não vai ao cadastro
             campos["cclass_trib"] = ccl
         cst = re.sub(r"\D", "", str(d.get("cst") or ""))
-        if len(cst) >= 2 and cst[-2:] in ("40", "41"):
+        if len(cst) >= 2 and cst[-2:] in ("40", "41") and not (p is not None and skus.isento_icms(p)):
             campos["icms_isento"] = True
             avisos.append(f"CST {cst}: compra isenta de ICMS (em geral Convênio ICMS 01/99, que vale em todo o país). "
                           "O item passa a ser vendido sem ICMS, sem DIFAL e sem ST.")
@@ -279,6 +279,26 @@ def previa(P, fornecedor, itens):
                 conferir = True
                 avisos.append(f"Unidade diferente? O cadastro está em {p.get('un') or 'un'} a R$ {motor._brl(p['nf_valor'])} e a proposta em "
                               f"{d.get('un') or 'un'} a R$ {motor._brl(preco)}. Confira a embalagem antes de aplicar.")
+        divs = []
+        if p is not None:
+            def _div(rot, cad, forn):
+                divs.append({"campo": rot, "cadastro": cad, "fornecedor": forn})
+            if d.get("ncm") and re.sub(r"\D", "", str(p.get("ncm") or "")) != re.sub(r"\D", "", str(d["ncm"])):
+                _div("NCM", p.get("ncm") or "—", d["ncm"])
+            ic_f = (icms / 100 if icms is not None and icms > 1 else icms)
+            if ic_f is not None and p.get("aliq_icms_compra") is not None and abs(float(p["aliq_icms_compra"]) - ic_f) > 0.0015:
+                _div("ICMS na compra", f"{float(p['aliq_icms_compra']) * 100:.1f}%".replace(".", ","), f"{ic_f * 100:.1f}%".replace(".", ","))
+            if enq and (p.get("enquadramento") or "geral") != enq:
+                _div("Enquadramento CBS", anexos.get(p.get("enquadramento") or "geral", p.get("enquadramento") or "geral"), f"{anexos.get(enq, enq)} (cClassTrib {ccl})")
+            elif ccl and not trib_validada:
+                _div("cClassTrib", p.get("cclass_trib") or "—", f"{ccl} (não validado: conferir com a contabilidade)")
+            cst = re.sub(r"\D", "", str(d.get("cst") or ""))
+            if len(cst) >= 2:
+                isento_f = cst[-2:] in ("40", "41")
+                if isento_f != bool(skus.isento_icms(p)):
+                    _div("Isenção de ICMS", "isento" if skus.isento_icms(p) else "tributado", f"{'isento' if isento_f else 'tributado'} (CST {cst})")
+            if divs:
+                conferir = True
         fa = str((p or {}).get("fornecedor") or "").strip()
         if p is not None and fa and _norm(fa) != _norm(fornecedor):
             conferir = True
@@ -288,14 +308,15 @@ def previa(P, fornecedor, itens):
         ref_a, ref_d = _preco_ref(P, p) if p else None, (_preco_ref(P, depois) if not erros else None)
         out.append({
             "n": i + 1, "entrada": d, "status": status, "como": como, "conferir": conferir, "sku": (p or {}).get("codigo") or re.sub(r"\s", "", str(d.get("sku") or "")),
-            "descricao": (p or {}).get("descricao") or d.get("descricao"), "erros": erros, "avisos": avisos,
+            "descricao": (p or {}).get("descricao") or d.get("descricao"), "erros": erros, "avisos": avisos, "divergencias": divs,
             "mudancas": [{"campo": k, "rotulo": skus.CAMPOS_CADASTRO.get(k, k), "antes": (p or {}).get(k), "depois": limpos[k]} for k in mud],
             "campos": limpos, "enquadramento_proposto": enq, "enquadramento_texto": enq_txt, "trib_validada": trib_validada,
             "enquadramento_atual": (p or {}).get("enquadramento") or ("geral" if p else None),
             "ref_antes": ref_a, "ref_depois": ref_d,
         })
     return {"linhas": out, "fornecedor": fornecedor, "fornecedor_inferido": inferido,
-            "resumo": {s: sum(1 for l in out if l["status"] == s) for s in ("novo", "atualiza", "igual", "erro")}}
+            "resumo": {**{s: sum(1 for l in out if l["status"] == s) for s in ("novo", "atualiza", "igual", "erro")},
+                       "divergencias": sum(1 for l in out if l["divergencias"])}}
 
 
 def aplicar(P, cab, escolhas, autor):
@@ -459,6 +480,36 @@ def _item_da_linha(linha, cab):
     if m:
         d["ncm"] = re.sub(r"\D", "", m.group(1))
     return d
+
+
+def ler_xml(bruto):
+    """Itens de uma NF-e (XML do fornecedor): código, descrição, NCM, unidade, preço, CST e alíquota de ICMS, IPI, ST e cClassTrib."""
+    import xml.etree.ElementTree as ET
+    txt = bruto.decode("utf-8", errors="ignore") if isinstance(bruto, bytes) else bruto
+    raiz = ET.fromstring(re.sub(r'\sxmlns(:\w+)?="[^"]+"', "", txt, count=0))
+    inf = raiz.find(".//infNFe")
+    if inf is None:
+        raise ValueError("O XML não é de uma NF-e (falta o grupo infNFe).")
+    g = lambda el, cam: (el.findtext(cam) or "").strip() if el is not None else ""
+    num = lambda v: float(v) if v not in ("", None) else None
+    itens = []
+    for det in inf.findall("det"):
+        pr, im = det.find("prod"), det.find("imposto")
+        q = num(g(pr, "qCom")) or 0
+        icms = next(iter(im.find("ICMS"))) if im is not None and im.find("ICMS") is not None and len(im.find("ICMS")) else None
+        cst = (g(icms, "orig") + (g(icms, "CST") or g(icms, "CSOSN"))) if icms is not None else ""
+        ipi_t = im.find("IPI/IPITrib") if im is not None else None
+        vst = num(g(icms, "vICMSST"))
+        d = {"codigo_fornecedor": g(pr, "cProd"), "descricao": g(pr, "xProd"), "ncm": g(pr, "NCM"), "un": g(pr, "uCom"),
+             "qtd": q, "preco": num(g(pr, "vUnCom")), "cst": cst,
+             "icms": num(g(icms, "pICMS")) / 100 if g(icms, "pICMS") else (0.0 if cst[-2:] in ("40", "41", "50") else None),
+             "ipi": num(g(ipi_t, "pIPI")) / 100 if ipi_t is not None and g(ipi_t, "pIPI") else 0.0,
+             "st": round(vst / q, 4) if vst and q else None,
+             "cclass": g(im, "IBSCBS/cClassTrib"), "cst_ibscbs": g(im, "IBSCBS/CST")}
+        itens.append(d)
+    data = g(inf, "ide/dhEmi")[:10]
+    return {"itens": itens, "cnpj_fornecedor": re.sub(r"\D", "", g(inf, "emit/CNPJ")), "numero": g(inf, "ide/nNF"),
+            "data": data, "validade": None, "origem": "xml"}
 
 
 def ler_pdf(bruto):

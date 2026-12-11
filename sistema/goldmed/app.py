@@ -350,8 +350,9 @@ async def api_compras_ler(request: Request):
     bruto = await request.body()
     meta = {}
     try:
-        if bruto[:5] == b"%PDF-":
-            meta = compras.ler_pdf(bruto)
+        cab = bruto[:600].lstrip(b"\xef\xbb\xbf \r\n\t")
+        if bruto[:5] == b"%PDF-" or cab.startswith(b"<"):
+            meta = compras.ler_pdf(bruto) if bruto[:5] == b"%PDF-" else compras.ler_xml(bruto)
             itens = meta.pop("itens")
             cnpj = meta.get("cnpj_fornecedor")
             f = next((x for x in fornecedores.listar() if cnpj and "".join(ch for ch in str(x.get("cnpj") or "") if ch.isdigit()) == cnpj), None)

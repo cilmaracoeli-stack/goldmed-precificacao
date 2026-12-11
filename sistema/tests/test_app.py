@@ -569,3 +569,31 @@ def test_cst_40_na_compra_marca_isento_de_icms(tmp_path, monkeypatch):
     l = pv["linhas"][0]
     assert any(m["campo"] == "icms_isento" and m["depois"] is True for m in l["mudancas"])
     assert any("CST 140" in a for a in l["avisos"])
+
+
+def test_le_xml_da_nfe_e_mostra_divergencias(tmp_path, monkeypatch):
+    """Cilmara 11/12: ler o XML da NF-e do fornecedor e mostrar divergências de parametrização antes de alterar."""
+    import json
+    from goldmed import banco, skus, clientes
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "f.db"))
+    base = [{"codigo": "1844", "descricao": "SPRAY DE BARREIRA FRASCO COM 28ML - PROTETOR CUTANEO VUELO", "canal": "nacional", "ncm": "39069029", "un": "Un",
+             "fornecedor": "VUELO PHARMA LTDA", "nf_valor": 52.9, "aliq_icms_compra": 0.04, "enquadramento": "anexo_iv", "sem_custo": False,
+             "codigo_fornecedor": "SVL28ml"}]
+    (tmp_path / "p.json").write_text(json.dumps(base), encoding="utf-8")
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "p.json"))
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "nao.json"))
+    xml = ('<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe1"><ide><nNF>28832</nNF><dhEmi>2026-12-04T10:00:00-03:00</dhEmi></ide>'
+           '<emit><CNPJ>04159536000105</CNPJ></emit><det nItem="1"><prod><cProd>SVL28ml</cProd><xProd>Spray Barreira 28ml</xProd><NCM>39069029</NCM>'
+           '<uCom>UN</uCom><qCom>34.0000</qCom><vUnCom>52.90</vUnCom></prod><imposto><ICMS><ICMS00><orig>0</orig><CST>00</CST><pICMS>12.0000</pICMS></ICMS00></ICMS>'
+           '<IPI><IPITrib><CST>50</CST><pIPI>3.2500</pIPI></IPITrib></IPI><IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib></IBSCBS></imposto></det></infNFe></NFe></nfeProc>')
+    from fastapi.testclient import TestClient
+    from goldmed.app import app
+    c = TestClient(app)
+    r = c.post("/api/compras/ler", content=xml.encode()).json()
+    assert r["numero"] == "28832" and r["data"] == "2026-12-04"
+    it = r["itens"][0]
+    assert it["cst"] == "000" and abs(it["icms"] - 0.12) < 1e-9 and abs(it["ipi"] - 0.0325) < 1e-9 and it["cclass"] == "000001"
+    pv = c.post("/api/compras/previa", json={"fornecedor": "VUELO PHARMA LTDA", "itens": r["itens"]}).json()
+    l = pv["linhas"][0]
+    campos = {x["campo"] for x in l["divergencias"]}
+    assert {"ICMS na compra", "Enquadramento CBS"} <= campos and l["conferir"] and pv["resumo"]["divergencias"] == 1

@@ -309,3 +309,4 @@ button.travado{opacity:.55;border-style:dashed}
 
 .campo-falta{border:2px solid var(--vermelho,#ED3237)!important;background:#FDECEC}
 button:disabled,button.prim:disabled{background:#C9CACC!important;border-color:#C9CACC!important;color:#fff!important;cursor:not-allowed}
+.diverg{background:#FDECEC;border:1px solid #F5B5B7;border-radius:6px;padding:6px 8px;margin:4px 0;color:#8A1F22;font-size:.92em}
