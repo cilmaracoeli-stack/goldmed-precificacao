@@ -46,10 +46,14 @@ def semear():
         mt = str(os.path.getmtime(LISTA_CEBAS_LOCAL))
         ja = open(marca).read().strip() if os.path.exists(marca) else ""
         if ja != f"{banco.CAMINHO}|{mt}":
-            with open(LISTA_CEBAS_LOCAL, "rb") as f:
-                aplicar_lista_cebas(f.read(), "sistema (lista CEBAS da pasta dados)")
-            with open(marca, "w") as f:
-                f.write(f"{banco.CAMINHO}|{mt}")
+            try:
+                with open(LISTA_CEBAS_LOCAL, "rb") as f:
+                    aplicar_lista_cebas(f.read(), "sistema (lista CEBAS da pasta dados)")
+                with open(marca, "w") as f:
+                    f.write(f"{banco.CAMINHO}|{mt}")
+            except Exception as e:  # nunca derrubar o servidor por causa da lista: o alerta de "lista não importada" continua aparecendo
+                import logging
+                logging.getLogger("goldmed").warning("Lista CEBAS não aplicada (%s). Rode: pip install -r requirements.txt", e)
     return n
 
 
@@ -356,6 +360,10 @@ def aplicar_lista_cebas(conteudo, autor):
         raise ValueError("Escreva seu nome: o histórico do cliente mostra quem alterou.")
     lista = ler_lista_cebas(conteudo)
     if not lista:
+        try:
+            import xlrd  # noqa: F401
+        except ImportError:
+            raise ValueError("Falta o leitor de Excel no servidor: rode 'pip install -r requirements.txt' e reinicie.")
         raise ValueError("Não encontrei a lista. Use o arquivo 'Lista Entidade Situação Atual' do SISCEBAS (colunas CNPJ REQUERENTE e CEBAS).")
     raiz = {}
     for d, r in lista.items():
