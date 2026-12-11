@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import ajuda, banco, cambio, fornecedores, motor, skus
+from . import ajuda, banco, cambio, clientes, fornecedores, motor, skus
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
@@ -80,6 +80,7 @@ def _vigente():
     if not SEMEADO["ok"] or banco.CAMINHO != SEMEADO.get("db"):
         fornecedores.semear()
         skus.semear()
+        clientes.semear()
         SEMEADO.update(ok=True, db=banco.CAMINHO)
     v = banco.atual()
     if v is None:
@@ -321,3 +322,170 @@ async def api_compor(request: Request):
         return motor.compor(P, corpo["item"], corpo["venda"])
     except (ValueError, KeyError) as e:
         return JSONResponse({"erro": str(e)}, status_code=422)
+
+
+# ---------------- Clientes (CNPJ) e tabela de preços ----------------
+def _ctx_cli(P):
+    return {"tipos": [c for c in P["clientes"] if c["id"] in clientes.TIPOS_VALIDOS],
+            "links": {"simples": clientes.LINK_SIMPLES, "cebas": clientes.LINK_CEBAS, "cnpj": clientes.LINK_CNPJ, "sef": clientes.LINK_SEF_MG}}
+
+
+@app.post("/api/clientes/relacao-sef")
+async def api_relacao_sef(request: Request):
+    _vigente()
+    bruto = await request.body()
+    try:
+        from urllib.parse import unquote
+        return clientes.aplicar_relacao_sef(bruto, unquote(request.headers.get("x-autor", "")))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
+@app.get("/clientes", response_class=HTMLResponse)
+def tela_clientes(request: Request):
+    v = _vigente()
+    return tpl.TemplateResponse(request, "clientes.html", {"pagina": "clientes", "v": v, "P": v["dados"], "est": clientes.estatisticas(),
+                                                          "textos": ajuda.CAMPOS, "validar": set(), **_ctx_cli(v["dados"])})
+
+
+@app.get("/api/clientes")
+def api_clientes(q: str = "", filtro: str = "", limite: int = 50):
+    _vigente()
+    lista, total = clientes.listar(q, 100000)
+    f = {
+        "orgao": lambda c: c["orgao_publico"] in ("provavel", "sim"),
+        "conferir": lambda c: c["orgao_publico"] == "conferir",
+        "redutor": lambda c: c["redutor_gov"],
+        "cebas": lambda c: c["cebas_provavel"] or c["cebas"],
+        "simples": lambda c: c["simples"] in ("mei", "sim", "provavel"),
+        "isento": lambda c: c["isento_icms"],
+        "sem_tipo": lambda c: not c["tipo_cliente"],
+        "compraram": lambda c: (c["compras_2026"] or 0) > 0,
+    }.get(filtro)
+    if f:
+        lista = [c for c in lista if f(c)]
+    return {"total": len(lista), "itens": lista[:max(1, min(limite, 500))]}
+
+
+@app.get("/api/clientes/{cnpj}")
+def api_cliente(cnpj: str):
+    _vigente()
+    c = clientes.obter(cnpj)
+    if not c:
+        return JSONResponse({"erro": "CNPJ não cadastrado."}, status_code=404)
+    return c
+
+
+@app.post("/api/clientes")
+async def api_cliente_novo(request: Request):
+    _vigente()
+    d = await request.json()
+    try:
+        return clientes.cadastrar(d, d.get("autor", ""))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
+@app.post("/api/clientes/{cnpj}")
+async def api_cliente_salvar(cnpj: str, request: Request):
+    _vigente()
+    d = await request.json()
+    try:
+        return clientes.salvar(cnpj, d, d.get("autor", ""), d.get("nota", ""))
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+
+
+@app.get("/api/clientes/{cnpj}/consulta-online")
+def api_cliente_consulta(cnpj: str):
+    try:
+        return clientes.consultar_online(cnpj)
+    except Exception:
+        return JSONResponse({"erro": "Não foi possível consultar agora (sem internet no servidor ou serviço fora do ar). Use os botões de conferência nos sites oficiais."}, status_code=502)
+
+
+def _item_do_produto(p):
+    if p["canal"] == "importado":
+        return {"canal": "importado", "fob_usd": p.get("fob_usd"), "enquadramento": p.get("enquadramento") or "geral", "codigo": p["codigo"],
+                "st_sujeito": bool(p.get("st_sujeito")), "mva": p.get("mva")}
+    return {"canal": "nacional", "nf_valor": p.get("nf_valor"), "aliq_icms_compra": p.get("aliq_icms_compra") if p.get("aliq_icms_compra") is not None else 0.18,
+            "enquadramento": p.get("enquadramento") or "geral", "codigo": p["codigo"], "fornecedor": p.get("fornecedor"), "st": p.get("st")}
+
+
+PERFIL_DO_TIPO = {"rev_var": "pj_rev", "rev_atac": "pj_rev", "licitacao": "orgao", "pf": "pf"}
+
+
+@app.get("/tabela-precos", response_class=HTMLResponse)
+def tela_tabela(request: Request):
+    v = _vigente()
+    P = v["dados"]
+    linhas = sorted({p.get("grupo") or "" for p in skus.listar()} - {""})
+    return tpl.TemplateResponse(request, "tabela_precos.html", {"pagina": "tabela", "v": v, "P": P, "linhas": linhas, "ufs": [u["uf"] for u in P["ufs"]],
+                                                               "textos": ajuda.CAMPOS, "validar": set(), **_ctx_cli(P)})
+
+
+@app.post("/api/tabela")
+async def api_tabela(request: Request):
+    v = _vigente()
+    P = v["dados"]
+    c = await request.json()
+    modo = c.get("modo") or "tipo"
+    cli, avisos = None, []
+    if modo == "cnpj":
+        cli = clientes.obter(c.get("cnpj") or "")
+        if not cli:
+            return JSONResponse({"erro": "Escolha um CNPJ cadastrado (ou cadastre um novo)."}, status_code=400)
+        venda, avisos = clientes.venda_do_cliente(cli, P)
+    elif modo == "pf":
+        venda = {"uf": c.get("uf") or "MG", "perfil": "pf", "cliente": "pf"}
+    else:
+        tipo = c.get("tipo") or "hospital"
+        perfil = c.get("perfil") or PERFIL_DO_TIPO.get(tipo, "pj_cf")
+        if perfil == "pj_exon" and (c.get("uf") or "MG") != "MG":
+            perfil = "pj_cf"
+        venda = {"uf": c.get("uf") or "MG", "perfil": perfil, "cliente": tipo}
+    venda["vendedor"] = c.get("vendedor") or None
+    venda["capag"] = c.get("capag") or "A"
+    tipos = clientes.tipo_por_cnpj()
+    med_tipo, med_cli = clientes.medias(tipos, cli["cnpj"] if cli else None)
+    margens = banco.margens_sku()
+    q = (c.get("q") or "").strip().upper()
+    out = []
+    for p in skus.listar():
+        if c.get("canal") and p["canal"] != c["canal"]:
+            continue
+        if c.get("linha") and (p.get("grupo") or "") != c["linha"]:
+            continue
+        if q and q not in " ".join(str(p.get(k) or "") for k in ("codigo", "descricao", "anvisa", "codigo_fornecedor", "grupo")).upper():
+            continue
+        if c.get("so_vendidos") and p["codigo"] not in med_tipo:
+            continue
+        m = med_tipo.get(p["codigo"], {}).get(venda["cliente"])
+        lin = {"codigo": p["codigo"], "sem_sku": bool(p.get("sem_sku")), "descricao": p["descricao"], "grupo": p.get("grupo"), "canal": p["canal"],
+               "anvisa": p.get("anvisa"), "un": p.get("un"), "media_2026": m, "media_cliente": med_cli.get(p["codigo"]) if cli else None}
+        if p.get("sem_custo"):
+            lin["erro"] = "sem custo"
+        else:
+            try:
+                d = motor.compor(P, _item_do_produto(p), {**venda, "margem_sku": (margens.get(p["codigo"]) or {}).get(venda["cliente"])})
+                t = d["tabela"]
+                lin.update(preco=t["preco_tabela"], cbs_pct=d["cbs_pct"], cbs=t["preco_tabela"] * d["cbs_pct"], st=d["st_venda"],
+                           total=t["preco_tabela"] * (1 + d["cbs_pct"]) + d["st_venda"] + d["ibs_rs"], minimo=t["preco_minimo"],
+                           icms=d["icms_destacado_pct"], difal=d["difal_pct"], regra=d["regra_icms"], mc=t["mc_padrao"], origem_mc=t["origem"],
+                           exon=d["exonerado"])
+            except (ValueError, KeyError) as e:
+                lin["erro"] = str(e)
+        out.append(lin)
+    uf = venda["uf"]
+    pm = P["venda"].get("pedido_minimo") or {}
+    ctx = {"venda": {k: venda.get(k) for k in ("uf", "perfil", "cliente", "ajustes_perfil", "capag", "vendedor")}, "avisos": avisos,
+           "perfil_nome": next((x["nome"] for x in P["perfis"] if x["id"] == venda["perfil"]), venda["perfil"]),
+           "tipo_nome": next((x["nome"] for x in P["clientes"] if x["id"] == venda["cliente"]), venda["cliente"]),
+           "frete_pct": motor.frete_pct(P, uf), "pedido_minimo": pm.get("MG" if uf == "MG" else ("SE" if uf in ("SP", "RJ", "ES", "DF") else "Outras")),
+           "cliente": clientes.resumo(cli) if cli else None}
+    if cli:
+        ctx["cliente"]["simples_info"] = ("Optante pelo Simples: em regra não toma crédito de CBS; o custo para ele é o total com CBS."
+                                         if cli.get("simples") in ("mei", "sim") else
+                                         "Regime normal (Lucro Real ou Presumido): toma crédito da CBS; o custo para ele é o preço sem CBS."
+                                         if cli.get("simples") == "nao" else "Regime tributário não conferido: use o botão de conferência do Simples Nacional.")
+    return {"contexto": ctx, "linhas": out}

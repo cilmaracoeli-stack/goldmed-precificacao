@@ -181,6 +181,10 @@ def compor(P, item, venda):
     mg = sigla == "MG"
     u = _uf(P, sigla)
     perfil = _por_id(P["perfis"], "id", venda["perfil"])
+    # marcações do cadastro do cliente (CNPJ): redutor de compras governamentais, CEBAS, ICMS exonerado
+    aj = {k: bool(v) for k, v in (venda.get("ajustes_perfil") or {}).items() if k in ("redutor_gov", "anexo_xii_zero", "exonerado")}
+    if aj:
+        perfil = {**perfil, **aj}
     cli = _por_id(P["clientes"], "id", venda["cliente"])
     cap = _por_id(P["capag"], "c", venda.get("capag") or "A")
     imp = item["canal"] == "importado"

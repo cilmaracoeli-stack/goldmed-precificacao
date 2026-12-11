@@ -1,0 +1,294 @@
+"""Cadastro de clientes por CNPJ e médias praticadas em 2026.
+
+Os dados de clientes ficam só no servidor da GoldMed (pasta dados/, fora do GitHub):
+- dados/clientes_base.json: carga inicial a partir da listagem de entidades jurídicas do Fluxis, com a análise da base
+- dados/vendas_2026.json: vendas de 2026 por SKU e CNPJ (notas para CPF somadas como "PF", sem identificar a pessoa)
+
+Pessoa física não é cadastrada: uma regra única por UF de destino.
+"""
+import json
+import os
+import re
+from datetime import date
+
+from . import banco
+from .fornecedores import cnpj_valido, formata_cnpj, so_digitos
+
+PASTA = os.path.join(os.path.dirname(__file__), "..", "dados")
+BASE_LOCAL = os.environ.get("GOLDMED_CLIENTES", os.path.join(PASTA, "clientes_base.json"))
+VENDAS_LOCAL = os.environ.get("GOLDMED_VENDAS", os.path.join(PASTA, "vendas_2026.json"))
+
+LINK_SIMPLES = "https://www8.receita.fazenda.gov.br/simplesnacional/aplicacoes.aspx?id=21"
+LINK_CEBAS = "https://siscebas.saude.gov.br/siscebas/consulta-publica-por-cnpj"
+LINK_SEF_MG = "https://www.fazenda.mg.gov.br/governo/contadoria_geral/relacao_orgaos_entidades_cnpj/"
+LINK_CNPJ = "https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp"
+CONSULTA_ONLINE = "https://brasilapi.com.br/api/cnpj/v1/{cnpj}"
+
+TIPOS_VALIDOS = ("rev_var", "rev_atac", "clinica", "hospital", "licitacao")
+
+# Natureza jurídica (tabela da Receita): 1xxx = administração pública
+NAT_REDUTOR = {"1015", "1023", "1031", "1040", "1058", "1066", "1074", "1082", "1104", "1112", "1120", "1139", "1147",
+               "1155", "1163", "1171", "1180", "1210", "1236", "1244", "1287", "1295", "1309", "1317", "1325", "1333", "1341"}
+NAT_CONFERIR = {"1228", "1252", "1260", "1279", "2011", "2038"}  # consórcio/fundação pública de direito privado, empresa pública, economia mista
+
+
+def semear():
+    n = 0
+    if os.path.exists(BASE_LOCAL):
+        with open(BASE_LOCAL, encoding="utf-8") as f:
+            n = banco.gravar_clientes(json.load(f), "carga da listagem de entidades do Fluxis")
+    return n
+
+
+_VENDAS = {"arq": None, "mtime": None, "itens": []}
+
+
+def vendas():
+    """Vendas de 2026 (lidas do arquivo local; recarrega se o arquivo mudar)."""
+    if not os.path.exists(VENDAS_LOCAL):
+        return []
+    mt = os.path.getmtime(VENDAS_LOCAL)
+    if _VENDAS["arq"] != VENDAS_LOCAL or _VENDAS["mtime"] != mt:
+        with open(VENDAS_LOCAL, encoding="utf-8") as f:
+            d = json.load(f)
+        _VENDAS.update(arq=VENDAS_LOCAL, mtime=mt, itens=d.get("itens", d) if isinstance(d, dict) else d)
+    return _VENDAS["itens"]
+
+
+def listar(q="", limite=50):
+    cs = banco.listar_clientes()
+    q = (q or "").strip().upper()
+    if q:
+        dq = so_digitos(q)
+        cs = [c for c in cs if (dq and len(dq) >= 4 and dq in c["cnpj"]) or q in (c.get("razao_social", "") + " " + c.get("fantasia", "") + " " + c.get("cidade", "")).upper()]
+    cs.sort(key=lambda c: (-(c.get("compras_2026") or 0), c.get("razao_social", "")))
+    return [resumo(c) for c in cs[:limite]], len(cs)
+
+
+def resumo(c):
+    return {k: c.get(k) for k in ("cnpj", "razao_social", "fantasia", "uf", "cidade", "tipo_cliente", "orgao_publico", "redutor_gov",
+                                  "cebas", "cebas_provavel", "simples", "simples_confirmado", "contribuinte", "isento_icms", "orgao_estadual_mg", "compras_2026")} | {"cnpj_fmt": formata_cnpj(c["cnpj"])}
+
+
+def obter(cnpj):
+    c = banco.obter_cliente(so_digitos(cnpj))
+    if c:
+        c["cnpj_fmt"] = formata_cnpj(c["cnpj"])
+        c["historico"] = banco.historico_cliente(c["cnpj"])
+    return c
+
+
+def estatisticas():
+    cs = banco.listar_clientes()
+    return {
+        "total": len(cs),
+        "orgao_provavel": sum(1 for c in cs if c.get("orgao_publico") == "provavel"),
+        "orgao_conferir": sum(1 for c in cs if c.get("orgao_publico") == "conferir"),
+        "redutor": sum(1 for c in cs if c.get("redutor_gov")),
+        "cebas_provavel": sum(1 for c in cs if c.get("cebas_provavel") and not c.get("cebas")),
+        "cebas": sum(1 for c in cs if c.get("cebas")),
+        "simples": sum(1 for c in cs if c.get("simples") in ("mei", "sim")),
+        "isento": sum(1 for c in cs if c.get("isento_icms")),
+        "simples_provavel": sum(1 for c in cs if c.get("simples") == "provavel"),
+        "a_classificar": sum(1 for c in cs if not c.get("tipo_cliente")),
+        "compraram_2026": sum(1 for c in cs if (c.get("compras_2026") or 0) > 0),
+    }
+
+
+CAMPOS_EDITAVEIS = {"cebas_conferido", "orgao_conferido", "isento_conferido", "tipo_cliente", "uf", "contribuinte", "isento_icms", "redutor_gov", "cebas", "simples", "simples_confirmado",
+                    "orgao_publico", "razao_social", "fantasia", "cidade", "ie", "obs", "natureza_juridica"}
+
+
+def _limpa(d):
+    out = {}
+    for k, v in d.items():
+        if k not in CAMPOS_EDITAVEIS:
+            continue
+        if k in ("contribuinte", "isento_icms", "redutor_gov", "cebas", "simples_confirmado", "cebas_conferido", "orgao_conferido", "isento_conferido"):
+            v = bool(v)
+        if k == "tipo_cliente" and v not in TIPOS_VALIDOS:
+            v = None
+        if k == "uf":
+            v = str(v or "").upper()[:2]
+        if k == "simples" and v not in ("mei", "sim", "nao", "provavel", "nao_verificado"):
+            v = "nao_verificado"
+        if k == "orgao_publico" and v not in ("provavel", "sim", "conferir", "nao"):
+            v = "nao"
+        out[k] = v if not isinstance(v, str) else v.strip()
+    return out
+
+
+def salvar(cnpj, d, autor, nota=""):
+    c = banco.obter_cliente(so_digitos(cnpj))
+    if not c:
+        raise ValueError("CNPJ não cadastrado.")
+    if not (autor or "").strip():
+        raise ValueError("Escreva seu nome: o histórico do cliente mostra quem alterou.")
+    novo = {**c, **_limpa(d), "conferido_por": autor.strip(), "conferido_em": date.today().isoformat()}
+    if novo.get("isento_icms") and novo.get("uf") != "MG":
+        novo["isento_icms"] = False
+    banco.salvar_cliente(novo, autor.strip(), nota or "cadastro conferido")
+    return obter(cnpj)
+
+
+def cadastrar(d, autor):
+    cnpj = so_digitos(d.get("cnpj"))
+    if len(cnpj) != 14 or not cnpj_valido(cnpj):
+        raise ValueError("CNPJ inválido: confira os 14 números.")
+    if banco.obter_cliente(cnpj):
+        raise ValueError(f"O CNPJ {formata_cnpj(cnpj)} já está cadastrado.")
+    if not (d.get("razao_social") or "").strip() or not (d.get("uf") or "").strip():
+        raise ValueError("Informe a razão social e a UF.")
+    if not (autor or "").strip():
+        raise ValueError("Escreva seu nome: o histórico do cliente mostra quem cadastrou.")
+    c = {"cnpj": cnpj, "razao_social": "", "fantasia": "", "uf": "", "cidade": "", "ie": "", "contribuinte": False, "isento_icms": False,
+         "tipo_cliente": None, "tipo_origem": "cadastro manual", "orgao_publico": "nao", "redutor_gov": False, "cebas": False,
+         "cebas_provavel": False, "simples": "nao_verificado", "simples_confirmado": False, "compras_2026": 0.0, "fonte": "cadastro manual"}
+    c.update(_limpa(d))
+    banco.salvar_cliente(c, autor.strip(), "novo CNPJ cadastrado")
+    return obter(cnpj)
+
+
+def interpretar_consulta(j):
+    """Converte a resposta da consulta pública de CNPJ (dados da Receita) em sugestões para o cadastro."""
+    nat = so_digitos(str(j.get("codigo_natureza_juridica") or ""))
+    s = {"razao_social": j.get("razao_social") or "", "fantasia": j.get("nome_fantasia") or "", "uf": j.get("uf") or "",
+         "cidade": (j.get("municipio") or "").title(), "natureza_juridica": f"{nat} - {j.get('natureza_juridica') or ''}".strip(" -"),
+         "situacao": j.get("descricao_situacao_cadastral") or ""}
+    if j.get("opcao_pelo_mei"):
+        s["simples"] = "mei"
+    elif j.get("opcao_pelo_simples"):
+        s["simples"] = "sim"
+    elif j.get("opcao_pelo_simples") is False:
+        s["simples"] = "nao"
+    if nat in NAT_REDUTOR:
+        s.update(orgao_publico="sim", redutor_gov=True, tipo_cliente="licitacao")
+    elif nat in NAT_CONFERIR or nat.startswith("1"):
+        s.update(orgao_publico="conferir")
+    return s
+
+
+def consultar_online(cnpj, buscar=None):
+    """Consulta pública do CNPJ (dados abertos da Receita), feita pelo servidor da GoldMed só quando o vendedor clica."""
+    cnpj = so_digitos(cnpj)
+    if buscar is None:
+        import urllib.request
+        def buscar(url):
+            req = urllib.request.Request(url, headers={"User-Agent": "goldmed-precificacao"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.loads(r.read().decode("utf-8"))
+    return interpretar_consulta(buscar(CONSULTA_ONLINE.format(cnpj=cnpj)))
+
+
+def venda_do_cliente(c, P):
+    """Monta o destinatário da simulação a partir do cadastro do cliente."""
+    uf = c.get("uf") or "MG"
+    tipo = c.get("tipo_cliente") or "hospital"
+    avisos = [] if c.get("tipo_cliente") else ["Tipo de cliente não classificado: usando Hospitalar. Corrija no cadastro."]
+    # alertas de cotação (Cilmara 11/12): o vendedor confirma regime e CEBAS antes de fechar
+    if not c.get("simples_confirmado"):
+        avisos.append("Regime tributário (Simples Nacional) ainda não confirmado pelo vendedor: confira no site da Receita antes de enviar a cotação.")
+    if c.get("cebas_provavel") and not c.get("cebas") and not c.get("cebas_conferido"):
+        avisos.append("Possível entidade CEBAS ainda não conferida: confira no SISCEBAS. Se tiver certificado válido, a CBS é zero nos produtos dos anexos.")
+    if c.get("orgao_publico") in ("conferir", "provavel") and not c.get("orgao_conferido"):
+        avisos.append("Órgão público ainda não confirmado pelo vendedor: confira a natureza jurídica (redutor de compras governamentais).")
+    if uf == "MG" and c.get("orgao_estadual_mg") and not c.get("isento_conferido"):
+        avisos.append("Órgão estadual de MG: isenção do ICMS (Item 114, Parte 1, Anexo X do RICMS/MG) marcada pela análise. Confira o CNPJ na relação da SEF/MG.")
+    revenda = tipo in ("rev_var", "rev_atac")
+    if revenda and c.get("contribuinte", True):
+        perfil = "pj_rev"
+    elif uf == "MG" and c.get("isento_icms"):
+        perfil = "pj_exon"
+    else:
+        perfil = "pj_cf"
+    aj = {}
+    if c.get("redutor_gov"):
+        aj.update(redutor_gov=True, anexo_xii_zero=True)
+    elif c.get("orgao_publico") in ("sim", "provavel"):
+        aj.update(anexo_xii_zero=True)
+    if c.get("cebas"):
+        aj.update(anexo_xii_zero=True)
+    return {"uf": uf, "perfil": perfil, "cliente": tipo, "ajustes_perfil": aj}, avisos
+
+
+def medias(tipo_por_cnpj, cnpj=None):
+    """Preço médio praticado em 2026 por SKU: {codigo: {tipo: (média, quantidade, notas)}} e, se pedido, do próprio CNPJ."""
+    agg, cli = {}, {}
+    for v in vendas():
+        t = "pf" if v["cliente"] == "PF" else tipo_por_cnpj.get(v["cliente"])
+        if t:
+            a = agg.setdefault(v["codigo"], {}).setdefault(t, [0.0, 0.0, 0])
+            a[0] += v["v"]; a[1] += v["q"]; a[2] += v["n"]
+        if cnpj and v["cliente"] == cnpj:
+            b = cli.setdefault(v["codigo"], [0.0, 0.0, 0, ""])
+            b[0] += v["v"]; b[1] += v["q"]; b[2] += v["n"]; b[3] = max(b[3], v.get("ult") or "")
+    por_tipo = {cod: {t: {"media": x[0] / x[1], "qtd": x[1], "notas": x[2]} for t, x in d.items() if x[1]} for cod, d in agg.items()}
+    do_cliente = {cod: {"media": x[0] / x[1], "qtd": x[1], "notas": x[2], "ultima": x[3]} for cod, x in cli.items() if x[1]}
+    return por_tipo, do_cliente
+
+
+def tipo_por_cnpj():
+    return {c["cnpj"]: c.get("tipo_cliente") for c in banco.listar_clientes()}
+
+
+def ler_relacao_sef(conteudo, nome=""):
+    """Relação de órgãos e entidades do Estado de MG (SEF/MG, Contadoria-Geral): [(cnpj, texto da linha)].
+
+    Aceita Excel (.xlsx/.xls), CSV ou texto: procura o CNPJ em cada linha e guarda o texto (natureza/classificação)."""
+    import io
+    linhas = []
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
+        for ws in wb.worksheets:
+            for r in ws.iter_rows(values_only=True):
+                linhas.append(" | ".join(str(x) for x in r if x is not None))
+    except Exception:
+        try:
+            import xlrd
+            wb = xlrd.open_workbook(file_contents=conteudo)
+            for sh in wb.sheets():
+                for i in range(sh.nrows):
+                    linhas.append(" | ".join(str(x) for x in sh.row_values(i) if x not in ("", None)))
+        except Exception:
+            texto = conteudo.decode("utf-8", errors="ignore") if isinstance(conteudo, bytes) else conteudo
+            linhas = re.split(r"</tr>|\r?\n", texto)
+    out = []
+    for l in linhas:
+        for m in re.finditer(r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}", l):
+            d = so_digitos(m.group(0))
+            if len(d) == 14:
+                out.append((d, re.sub(r"<[^>]+>", " ", l).strip()))
+    return out
+
+
+def aplicar_relacao_sef(conteudo, autor):
+    """Marca a isenção do Item 114 nos clientes de MG que estão na relação oficial (adm. direta, autarquia, fundação)."""
+    if not (autor or "").strip():
+        raise ValueError("Escreva seu nome: o histórico do cliente mostra quem alterou.")
+    rel = ler_relacao_sef(conteudo)
+    if not rel:
+        raise ValueError("Não encontrei CNPJs no arquivo. Baixe a relação da SEF/MG em Excel ou CSV.")
+    por_cnpj = {d: t for d, t in rel}
+    por_raiz = {}
+    for d, t in rel:
+        por_raiz.setdefault(d[:8], t)
+    marcados, conferir = 0, 0
+    for c in banco.listar_clientes():
+        if c.get("uf") != "MG":
+            continue
+        t = por_cnpj.get(c["cnpj"]) or por_raiz.get(c["cnpj"][:8])
+        if not t:
+            continue
+        tu = t.upper()
+        empresa = re.search(r"EMPRESA|ECONOMIA MISTA|SOCIEDADE AN", tu)
+        novo = {**c, "orgao_estadual_mg": True, "orgao_publico": "sim", "relacao_sef": t[:200]}
+        if empresa:
+            novo.update(isento_icms=False, orgao_publico="conferir")
+            conferir += 1
+        else:
+            novo.update(isento_icms=True, isento_conferido=True, orgao_conferido=True, redutor_gov=True, tipo_cliente="licitacao",
+                        isento_origem="relação de órgãos e entidades da SEF/MG (Item 114, Parte 1, Anexo X do RICMS/MG)")
+            marcados += 1
+        banco.salvar_cliente(novo, autor.strip(), "relação de órgãos e entidades da SEF/MG importada")
+    return {"cnpjs_na_relacao": len(por_cnpj), "marcados": marcados, "empresas_conferir": conferir}

@@ -145,3 +145,73 @@ def test_base_local_vincula_importados_e_anvisa_goldmed(tmp_path, monkeypatch):
     p = skus.marcar_goldmed({"codigo": "x", "descricao": "IVFS79 - RMS:81606090022", "canal": "nacional"})
     assert p["canal"] == "importado" and p["regime_especial"] and p["anvisa_goldmed"]
     assert skus.marcar_goldmed({"codigo": "y", "descricao": "Curativo Pharmapore RMS 10150470516", "canal": "nacional"})["canal"] == "nacional"
+
+
+def _base_clientes(tmp_path, monkeypatch):
+    import json
+    from goldmed import banco, clientes, skus
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "c.db"))
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "nao_existe.json"))
+    base = [
+        {"cnpj": "18715383000140", "razao_social": "MUNICIPIO DE BELO HORIZONTE", "uf": "MG", "tipo_cliente": "licitacao", "orgao_publico": "provavel",
+         "redutor_gov": True, "cebas": False, "simples": "nao_verificado", "contribuinte": False, "isento_icms": False},
+        {"cnpj": "19843929000100", "razao_social": "FUNDACAO HOSPITALAR DO ESTADO DE MINAS GERAIS", "uf": "MG", "tipo_cliente": "licitacao",
+         "orgao_publico": "provavel", "redutor_gov": True, "isento_icms": False, "contribuinte": False, "simples": "nao_verificado"},
+        {"cnpj": "11222333000181", "razao_social": "CLINICA TESTE LTDA", "uf": "SP", "tipo_cliente": "clinica", "simples": "sim", "simples_confirmado": True,
+         "contribuinte": False, "orgao_publico": "nao"},
+    ]
+    (tmp_path / "cli.json").write_text(json.dumps(base), encoding="utf-8")
+    (tmp_path / "vendas.json").write_text(json.dumps({"itens": [{"codigo": "1108", "cliente": "11222333000181", "q": 10, "v": 300, "n": 2, "ult": "2026-11-30"},
+                                                                {"codigo": "1108", "cliente": "PF", "q": 1, "v": 50, "n": 1, "ult": "2026-10-01"}]}), encoding="utf-8")
+    monkeypatch.setattr(clientes, "BASE_LOCAL", str(tmp_path / "cli.json"))
+    monkeypatch.setattr(clientes, "VENDAS_LOCAL", str(tmp_path / "vendas.json"))
+    from goldmed.app import app
+    return TestClient(app)
+
+
+def test_tabela_por_tipo_cnpj_e_pf(tmp_path, monkeypatch):
+    c = _base_clientes(tmp_path, monkeypatch)
+    assert c.get("/tabela-precos").status_code == 200 and c.get("/clientes").status_code == 200
+    t = c.post("/api/tabela", json={"modo": "tipo", "tipo": "clinica", "uf": "SP", "q": "1108"}).json()
+    l = t["linhas"][0]
+    assert l["codigo"] == "1108" and abs(l["total"] - l["preco"] * (1 + l["cbs_pct"])) < 1e-9 and l["difal"] > 0
+    assert l["media_2026"]["media"] == 30.0 and t["contexto"]["pedido_minimo"] == 1500
+    # CNPJ: cliente do Simples confirmado, média do próprio cliente, sem alerta de regime
+    t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "11.222.333/0001-81", "q": "1108"}).json()
+    assert t["linhas"][0]["media_cliente"]["media"] == 30.0 and "Simples" in t["contexto"]["cliente"]["simples_info"]
+    assert not any("Simples" in a for a in t["contexto"]["avisos"])
+    # órgão municipal: redutor na CBS e alerta de regime não confirmado
+    t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "18715383000140", "q": "1108"}).json()
+    assert t["linhas"][0]["cbs_pct"] < 0.104 and any("Simples" in a for a in t["contexto"]["avisos"])
+    t = c.post("/api/tabela", json={"modo": "pf", "uf": "MG", "q": "1108"}).json()
+    assert t["linhas"][0]["media_2026"]["media"] == 50.0
+
+
+def test_relacao_sef_mg_isencao_item_114_e_cadastro(tmp_path, monkeypatch):
+    c = _base_clientes(tmp_path, monkeypatch)
+    c.get("/clientes")
+    csv = "CNPJ;Entidade;Classificação\n19.843.929/0001-00;FHEMIG;Fundação\n17.309.790/0001-94;CEMIG;Sociedade de Economia Mista\n"
+    r = c.post("/api/clientes/relacao-sef", content=csv.encode(), headers={"x-autor": "Cilmara"}).json()
+    assert r["marcados"] == 1 and r["cnpjs_na_relacao"] == 2
+    assert not c.get("/api/clientes/18715383000140").json()["isento_icms"]  # município não está na relação estadual
+    fh = c.get("/api/clientes/19843929000100").json()
+    assert fh["isento_icms"] and fh["redutor_gov"] and fh["isento_conferido"]
+    t = c.post("/api/tabela", json={"modo": "cnpj", "cnpj": "19843929000100", "q": "1108"}).json()
+    l = t["linhas"][0]
+    assert t["contexto"]["venda"]["perfil"] == "pj_exon" and l["exon"]["com_icms"] > l["preco"]
+    # novo CNPJ
+    assert c.post("/api/clientes", json={"cnpj": "11222333000180", "razao_social": "X", "uf": "MG", "autor": "A"}).status_code == 400
+    ok = c.post("/api/clientes", json={"cnpj": "11.444.777/0001-61", "razao_social": "HOSPITAL NOVO", "uf": "BA", "tipo_cliente": "hospital", "autor": "A"})
+    assert ok.status_code == 200 and ok.json()["uf"] == "BA"
+    s = c.post("/api/clientes/11444777000161", json={"autor": "A", "cebas": True, "tipo_cliente": "hospital", "uf": "BA"}).json()
+    assert s["cebas"] and s["historico"][0]["autor"] == "A"
+
+
+def test_consulta_publica_cnpj_interpreta_natureza_e_simples():
+    from goldmed import clientes
+    s = clientes.interpretar_consulta({"razao_social": "MUNICIPIO X", "uf": "MG", "codigo_natureza_juridica": 1244, "natureza_juridica": "Município",
+                                       "opcao_pelo_simples": False, "opcao_pelo_mei": False})
+    assert s["redutor_gov"] and s["orgao_publico"] == "sim" and s["simples"] == "nao"
+    s = clientes.interpretar_consulta({"codigo_natureza_juridica": 2011, "opcao_pelo_simples": None})
+    assert s["orgao_publico"] == "conferir" and "simples" not in s
+    assert clientes.interpretar_consulta({"codigo_natureza_juridica": 2062, "opcao_pelo_simples": True})["simples"] == "sim"

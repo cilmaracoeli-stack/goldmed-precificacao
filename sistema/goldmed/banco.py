@@ -25,7 +25,51 @@ def _con():
         autor TEXT, nota TEXT, atualizado_em TEXT, PRIMARY KEY (codigo, cliente))""")
     c.execute("""CREATE TABLE IF NOT EXISTS margens_sku_hist (
         id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT, dados TEXT, autor TEXT, nota TEXT, criado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS clientes (
+        cnpj TEXT PRIMARY KEY, dados TEXT NOT NULL, fonte TEXT, atualizado_em TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS clientes_hist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, cnpj TEXT, dados TEXT, autor TEXT, nota TEXT, criado_em TEXT)""")
     return c
+
+
+def gravar_clientes(lista, fonte):
+    """Inclui só CNPJs novos: o que o vendedor já conferiu no cadastro não é sobrescrito pela carga."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    n = 0
+    with _con() as c:
+        for p in lista:
+            if c.execute("SELECT 1 FROM clientes WHERE cnpj=?", (p["cnpj"],)).fetchone() is None:
+                c.execute("INSERT INTO clientes (cnpj, dados, fonte, atualizado_em) VALUES (?,?,?,?)",
+                          (p["cnpj"], json.dumps(p, ensure_ascii=False), fonte, agora))
+                n += 1
+    return n
+
+
+def listar_clientes():
+    with _con() as c:
+        rs = c.execute("SELECT dados FROM clientes").fetchall()
+    return [json.loads(r[0]) for r in rs]
+
+
+def obter_cliente(cnpj):
+    with _con() as c:
+        r = c.execute("SELECT dados FROM clientes WHERE cnpj=?", (cnpj,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def salvar_cliente(dados, autor, nota):
+    agora = datetime.now().isoformat(timespec="seconds")
+    with _con() as c:
+        c.execute("INSERT OR REPLACE INTO clientes (cnpj, dados, fonte, atualizado_em) VALUES (?,?,?,?)",
+                  (dados["cnpj"], json.dumps(dados, ensure_ascii=False), "cadastro", agora))
+        c.execute("INSERT INTO clientes_hist (cnpj, dados, autor, nota, criado_em) VALUES (?,?,?,?,?)",
+                  (dados["cnpj"], json.dumps(dados, ensure_ascii=False), autor, nota, agora))
+
+
+def historico_cliente(cnpj, limite=10):
+    with _con() as c:
+        rs = c.execute("SELECT autor, nota, criado_em FROM clientes_hist WHERE cnpj=? ORDER BY id DESC LIMIT ?", (cnpj, limite)).fetchall()
+    return [{"autor": a, "nota": n, "criado_em": e} for a, n, e in rs]
 
 
 CAMPOS_FORN = ("chave", "cnpj", "razao_social", "apelido", "cidade", "uf", "origem", "ultima_compra")
