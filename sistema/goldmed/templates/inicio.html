@@ -29,18 +29,18 @@
     <small>CBS em uso {{ m.info("Alíquota da CBS que o sistema usa hoje para calcular os preços. Se for diferente da referência do Senado, aparece o aviso amarelo.") }}</small><b>{{ pc(P.federais.cbs) }}</b>
     {% if P.federais.cbs != P.federais.cbs_referencia_senado %}<span class="chip alerta-chip">Senado: {{ pc(P.federais.cbs_referencia_senado) }}</span>{% else %}<span class="chip ok">referência do Senado</span>{% endif %}
   </section>
-  <section class="card kpi" data-card="versao" data-nome="Versão dos parâmetros">
+  {% if perfil_de(request) != 'comercial' %}<section class="card kpi" data-card="versao" data-nome="Versão dos parâmetros">
     <small>Versão dos parâmetros {{ m.info("Número da versão em uso. Cada vez que alguém salva os parâmetros, o número aumenta e a versão anterior fica guardada no Histórico.") }}</small><b>nº {{ v.id }}</b><span class="chip">{{ v.criado_em[:10] }} · {{ n_versoes }} versões</span>
-  </section>
-  <section class="card kpi" data-card="pend" data-nome="Pendências com o contador">
+  </section>{% endif %}
+  {% if perfil_de(request) != 'comercial' %}<section class="card kpi" data-card="pend" data-nome="Pendências com o contador">
     <small>Pendências com o contador {{ m.info("Quantidade de premissas fiscais que ainda precisam da confirmação da contabilidade. A lista está no card Tarefas (perfil Fiscal).") }}</small><b>{{ pendencias|length }}</b><span class="chip alerta-chip">a validar</span>
-  </section>
-  <section class="card kpi" data-card="custo" data-nome="Regra de custo do importado">
+  </section>{% endif %}
+  {% if perfil_de(request) != 'comercial' %}<section class="card kpi" data-card="custo" data-nome="Regra de custo do importado">
     <small>Custo do importado {{ m.info("Regra de custo da importação direta: preço FOB em dólar × câmbio × fator de importação (câmbio/logística + CBS + custos operacionais). O câmbio é a média da PTAX venda dos últimos dias + o acréscimo definido em Parâmetros (ou o valor manual, se o Banco Central não puder ser consultado). O resultado é quanto custa em reais cada dólar de compra.") }}</small><b>US$ × {{ "%.2f"|format(cambio_atual[0])|replace('.',',') }} × {{ "%.3f"|format(fator)|replace('.',',') }}</b><span class="chip" title="{{ cambio_atual[1] }}">= {{ "%.2f"|format(cambio_atual[0]*fator)|replace('.',',') }} por US$ · {{ 'PTAX + ' ~ ('%.0f'|format(P.compra.cambio_acrescimo*100)) ~ '%' if 'PTAX' in cambio_atual[1] else 'manual' }}</span>
     <small class="dois-cambios">Automático: {% if cambios.auto %}R$ {{ '%.4f'|format(cambios.auto)|replace('.',',') }}{% else %}indisponível{% endif %}{% if cambios.em_uso=='auto' %} ✓{% endif %} · Manual: R$ {{ '%.4f'|format(cambios.manual)|replace('.',',') }}{% if cambios.em_uso=='manual' %} ✓{% endif %}</small>
-  </section>
+  </section>{% endif %}
 
-  <section class="card largo2" data-card="quadro" data-nome="Quadro de preços de referência">
+  {% if perfil_de(request) != 'comercial' %}<section class="card largo2" data-card="quadro" data-nome="Quadro de preços de referência">
     <div class="card-cab"><h2>Preços de referência {{ m.info("Simulação automática com os parâmetros em uso, para conferir se os preços fazem sentido. Markup = preço sem CBS ÷ custo. MC = margem de contribuição em reais.") }}</h2><span class="sub">Item importado de US$ 10 FOB e item nacional de R$ 100 na NF. Marque linhas para somar.</span></div>
     <table class="grid" id="gridRef">
       <thead><tr><th></th><th>Cenário</th><th>Custo</th><th>Preço sem CBS</th><th>CBS</th><th>Total da nota</th><th>Markup</th><th>MC</th></tr></thead>
@@ -56,10 +56,10 @@
       </tbody>
       <tfoot><tr><td></td><td id="totQtd">Nenhuma linha marcada</td><td id="totCusto"></td><td id="totPreco"></td><td id="totCbs"></td><td id="totTotal"></td><td></td><td id="totMc"></td></tr></tfoot>
     </table>
-  </section>
+  </section>{% endif %}
 
   {% set r = cenarios[0][2] %}
-  <section class="card" data-card="composicao" data-nome="Composição do preço">
+  {% if perfil_de(request) != 'comercial' %}<section class="card" data-card="composicao" data-nome="Composição do preço">
     <div class="card-cab"><h2>Para onde vai o preço {{ m.info("Divide o preço sem CBS em fatias: quanto paga o custo, cada imposto, cada despesa e quanto sobra de margem. A CBS não aparece porque é cobrada por fora.") }}</h2><span class="sub">{{ cenarios[0][0] }} · preço sem CBS R$ {{ brl(r.preco_sem_cbs) }}</span></div>
     {% set custo_pct = 1 - r.soma_pct %}
     <div class="barra-comp">
@@ -70,7 +70,7 @@
       <li><i class="c-custo"></i>Custo <b>{{ pc(custo_pct,1) }}</b></li>
       {% for p in r.partes if p.pct > 0 %}<li><i class="c-{{ p.k }}"></i>{{ p.nome.split(' (')[0] }} <b>{{ pc(p.pct,1) }}</b></li>{% endfor %}
     </ul>
-  </section>
+  </section>{% endif %}
 
   <section class="card" data-card="tarefas" data-nome="Tarefas">
     <div class="card-cab"><h2>Tarefas {{ m.info("Marque a tarefa quando a contabilidade confirmar. Depois, ajuste o valor em Parâmetros, se precisar.") }}</h2><span class="sub">Validações pendentes com a contabilidade</span></div>
@@ -92,15 +92,16 @@
     </ol>
   </section>
 
-  <section class="card" data-card="historico" data-nome="Últimas alterações">
+  {% if perfil_de(request) != 'comercial' %}<section class="card" data-card="historico" data-nome="Últimas alterações">
     <div class="card-cab"><h2>Últimas alterações</h2><a href="/parametros#s8">ver todas</a></div>
     <ul class="hist">{% for h in historico %}<li><b>nº {{ h.id }}</b> {{ h.nota }}<small>{{ h.criado_em[:16].replace('T',' ') }}{% if h.autor %} · {{ h.autor }}{% endif %}</small></li>{% endfor %}</ul>
-  </section>
+  </section>{% endif %}
 
   <section class="card" data-card="atalhos" data-nome="Atalhos">
     <div class="card-cab"><h2>Atalhos</h2></div>
     <div class="atalhos">
-      <a href="/parametros#s1">CBS e LC 214</a><a href="/parametros#s2">ICMS</a><a href="/parametros#s5">Margens por tipo de cliente</a><a href="/parametros#s4">Frete por região</a>
+      {% if perfil_de(request) == 'comercial' %}<a href="/tabela-precos">Tabela de preços</a><a href="/propostas">Propostas de venda</a><a href="/clientes">Clientes e CNPJ</a>
+      {% else %}<a href="/parametros#s1">CBS e LC 214</a><a href="/parametros#s2">ICMS</a><a href="/parametros#s5">Margens por tipo de cliente</a><a href="/parametros#s4">Frete por região</a><a href="/propostas">Propostas de venda</a>{% endif %}
     </div>
   </section>
 </div>

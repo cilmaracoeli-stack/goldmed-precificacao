@@ -1,7 +1,7 @@
 (function () {
   const PADRAO = {
     diretoria: ["cbs", "versao", "pend", "custo", "quadro", "composicao", "proximos", "historico"],
-    comercial: ["cbs", "custo", "quadro", "composicao", "atalhos", "historico"],
+    comercial: ["cbs", "atalhos", "proximos", "tarefas"],
     fiscal: ["cbs", "pend", "versao", "custo", "tarefas", "quadro", "historico", "atalhos"],
   };
   const cards = [...document.querySelectorAll("[data-card]")];

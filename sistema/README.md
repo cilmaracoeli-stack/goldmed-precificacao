@@ -32,3 +32,18 @@ Abra `http://<servidor>:8080`. O banco SQLite fica em `sistema/dados/goldmed.db`
 Testes: `pip install pytest httpx && python -m pytest -q`
 
 Todos os valores marcados "validar com contador" dependem de confirmação da contabilidade.
+
+## Perfis de acesso
+
+O perfil **Comercial** não vê nem abre **Parâmetros** e **Margem por SKU** (menu escondido e bloqueio no servidor).
+Para que essa regra valha de verdade, defina uma senha para os perfis Diretoria e Fiscal antes de iniciar o servidor:
+
+```
+# Windows (PowerShell)
+$env:GOLDMED_SENHA_PERFIL = "escolha-uma-senha"
+# Linux
+export GOLDMED_SENHA_PERFIL="escolha-uma-senha"
+```
+
+Com a senha definida, quem abre o sistema entra como Comercial, e a troca para Diretoria ou Fiscal pede a senha.
+Sem a senha, a troca de perfil é livre (modo de teste). A senha não fica no GitHub.

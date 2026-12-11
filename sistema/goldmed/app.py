@@ -7,13 +7,43 @@ from fastapi.templating import Jinja2Templates
 
 from datetime import date
 
-from . import ajuda, banco, cambio, clientes, fornecedores, motor, propostas, skus
+from . import acesso, ajuda, banco, cambio, clientes, fornecedores, motor, propostas, skus
 from .padroes import VALIDAR, completar, padroes
 
 AQUI = os.path.dirname(__file__)
 app = FastAPI(title="GoldMed · Precificação Lucro Real com CBS")
 app.mount("/static", StaticFiles(directory=os.path.join(AQUI, "static")), name="static")
 tpl = Jinja2Templates(directory=os.path.join(AQUI, "templates"))
+tpl.env.globals["perfil_de"] = lambda request: acesso.perfil_do_cookie(request.cookies.get(acesso.COOKIE))
+tpl.env.globals["perfis_acesso"] = acesso.PERFIS
+tpl.env.globals["perfil_com_senha"] = bool(acesso.SENHA)
+
+
+@app.middleware("http")
+async def _controle_de_acesso(request: Request, call_next):
+    perfil = acesso.perfil_do_cookie(request.cookies.get(acesso.COOKIE))
+    if perfil == "comercial" and acesso.restrito(request.url.path, request.method):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"erro": "O perfil Comercial não tem acesso a Parâmetros e Margem por SKU."}, status_code=403)
+        return HTMLResponse('<!doctype html><meta charset="utf-8"><title>Acesso restrito</title><link rel="stylesheet" href="/static/app.css">'
+                            '<body style="font-family:Arial;max-width:640px;margin:60px auto;color:#222"><h2 style="color:#ED3237">Acesso restrito</h2>'
+                            '<p>O perfil <b>Comercial</b> não tem acesso às telas <b>Parâmetros</b> e <b>Margem por SKU</b>. '
+                            'Se você é da Diretoria ou do Fiscal, troque o perfil no canto superior direito (pede a senha).</p>'
+                            '<p><a href="/inicio">Voltar ao início</a> · <a href="/tabela-precos">Tabela de preços</a> · <a href="/propostas">Propostas de venda</a></p></body>', status_code=403)
+    return await call_next(request)
+
+
+@app.post("/api/perfil")
+async def api_perfil(request: Request):
+    c = await request.json()
+    p = c.get("perfil")
+    if p not in acesso.PERFIS:
+        return JSONResponse({"erro": "Perfil desconhecido."}, status_code=400)
+    if p != "comercial" and acesso.SENHA and c.get("senha") != acesso.SENHA:
+        return JSONResponse({"erro": "Senha incorreta para o perfil " + acesso.PERFIS[p] + "."}, status_code=403)
+    r = JSONResponse({"perfil": p})
+    r.set_cookie(acesso.COOKIE, acesso.assinar(p), max_age=60 * 60 * 24 * 30, httponly=True, samesite="lax")
+    return r
 
 
 ESTADO_PTAX = {"tentativa": None, "erro": None}

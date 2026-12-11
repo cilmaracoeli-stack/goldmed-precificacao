@@ -302,3 +302,23 @@ def test_proposta_ganha_exige_pedido_fluxis(tmp_path, monkeypatch):
     r2 = c.post("/api/propostas", json={"autor": "T", "proposta": {**prop, "pedido_fluxis": "10536"}})
     assert r2.status_code == 400 and s["numero"] in r2.json()["erro"]
     assert "Pedido nº 10536" in c.get(f"/propostas/{s['id']}/imprimir").text
+
+
+def test_perfil_comercial_sem_parametros_e_margens(tmp_path, monkeypatch):
+    from goldmed import acesso
+    c = _base_clientes(tmp_path, monkeypatch)
+    monkeypatch.setattr(acesso, "SENHA", "segredo")
+    # sem cookie, com senha configurada: entra como Comercial
+    assert c.get("/parametros").status_code == 403 and c.get("/margens-sku").status_code == 403
+    assert c.get("/api/parametros").status_code == 403
+    assert c.post("/api/skus/1108/margens", json={"perfil": "diretoria"}).status_code == 403
+    h = c.get("/inicio").text
+    assert 'href="/parametros"' not in h and 'href="/margens-sku"' not in h
+    assert c.get("/tabela-precos").status_code == 200 and c.get("/propostas").status_code == 200
+    # Diretoria precisa da senha
+    assert c.post("/api/perfil", json={"perfil": "diretoria", "senha": "errada"}).status_code == 403
+    assert c.post("/api/perfil", json={"perfil": "diretoria", "senha": "segredo"}).status_code == 200
+    assert c.get("/parametros").status_code == 200 and 'href="/margens-sku"' in c.get("/inicio").text
+    # volta para Comercial sem senha
+    assert c.post("/api/perfil", json={"perfil": "comercial"}).status_code == 200
+    assert c.get("/margens-sku").status_code == 403

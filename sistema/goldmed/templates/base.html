@@ -7,14 +7,17 @@
 <link rel="stylesheet" href="/static/app.css">
 <link rel="icon" href="/static/logo-goldmed.png">
 </head>
-<body>
+{% set perfil_atual = perfil_de(request) %}
+<body data-perfil="{{ perfil_atual }}" data-senha="{{ 1 if perfil_com_senha else 0 }}">
 <aside class="lateral">
   <div class="logo"><img src="/static/logo-goldmed.png" alt="GoldMed Import"><small>Gestão de preços</small></div>
   <nav class="menu">
     <a href="/inicio" class="{% if pagina=='inicio' %}on{% endif %}"><i>◧</i>Início</a>
     <p>Precificação</p>
+    {% if perfil_atual != 'comercial' %}
     <a href="/parametros" class="{% if pagina=='parametros' %}on{% endif %}"><i>⚙</i>Parâmetros</a>
     <a href="/margens-sku" class="{% if pagina=='margens_sku' %}on{% endif %}"><i>◎</i>Margem por SKU</a>
+    {% endif %}
     <a href="/tabela-precos" class="{% if pagina=='tabela' %}on{% endif %}"><i>▤</i>Tabela de preços</a>
     <p>Compras</p>
     <a class="breve" title="Próxima etapa"><i>⇩</i>Propostas de fornecedores<em>em breve</em></a>
@@ -22,8 +25,10 @@
     <a href="/propostas" class="{% if pagina=='propostas' %}on{% endif %}"><i>✎</i>Propostas de venda</a>
     <a href="/clientes" class="{% if pagina=='clientes' %}on{% endif %}"><i>◉</i>Clientes e CNPJ</a>
     <p>Fiscal</p>
+    {% if perfil_atual != 'comercial' %}
     <a href="/parametros#s2"><i>%</i>Regras de ICMS</a>
     <a href="/parametros#s1"><i>§</i>CBS e LC 214</a>
+    {% endif %}
   </nav>
   <div class="cenario">Lucro Real com CBS<br><small>vigência jan/2027</small></div>
 </aside>
@@ -32,7 +37,7 @@
     <div class="migalha">{% block migalha %}{% endblock %}</div>
     <div class="busca"><input placeholder="Buscar tela ou parâmetro…" id="buscaTela"></div>
     <label class="perfil">Perfil
-      <select id="perfilUsuario"><option value="diretoria">Diretoria</option><option value="comercial">Comercial</option><option value="fiscal">Fiscal e contábil</option></select>
+      <select id="perfilUsuario">{% for k, n in perfis_acesso.items() %}<option value="{{ k }}"{% if k == perfil_atual %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     </label>
   </header>
   <main class="conteudo">{% block conteudo %}{% endblock %}</main>

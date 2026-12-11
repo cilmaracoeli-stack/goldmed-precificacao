@@ -1,7 +1,21 @@
 (function () {
   const sel = document.getElementById("perfilUsuario");
-  sel.value = localStorage.getItem("gm_perfil") || "diretoria";
-  sel.addEventListener("change", () => { localStorage.setItem("gm_perfil", sel.value); document.dispatchEvent(new CustomEvent("perfil", { detail: sel.value })); });
+  // o perfil vem do servidor (cookie assinado); trocar para Diretoria ou Fiscal pede a senha quando ela está configurada
+  const atual = document.body.dataset.perfil || "diretoria";
+  sel.value = atual; localStorage.setItem("gm_perfil", atual);
+  sel.addEventListener("change", async () => {
+    const p = sel.value;
+    let senha = "";
+    if (p !== "comercial" && document.body.dataset.senha === "1") {
+      senha = window.prompt("Senha do perfil " + sel.options[sel.selectedIndex].text + ":") || "";
+      if (!senha) { sel.value = atual; return; }
+    }
+    const r = await fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ perfil: p, senha }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.erro || "Não foi possível trocar o perfil."); sel.value = atual; return; }
+    localStorage.setItem("gm_perfil", p);
+    // recarrega para o menu e as telas obedecerem ao novo perfil; Comercial sai de telas restritas
+    location.href = p === "comercial" && /^\/(parametros|margens-sku)/.test(location.pathname) ? "/inicio" : location.href;
+  });
   const busca = document.getElementById("buscaTela");
   busca.addEventListener("input", () => {
     const q = busca.value.toLowerCase().trim();
