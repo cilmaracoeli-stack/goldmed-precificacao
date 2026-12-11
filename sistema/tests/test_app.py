@@ -268,6 +268,11 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
     corpo["itens"] = [{"codigo": "1108", "qtd": 10, "preco": l["preco_minimo"] * 0.9}]
     r2 = c.post("/api/propostas/calcular", json=corpo).json()
     l2 = r2["linhas"][0]
+    assert r2["bloqueio"] and "abaixo do mínimo" in l2["motivo_bloqueio"]
+    bloq = {"autor": "T", "proposta": {**corpo, "situacao": "enviada"}}
+    assert c.post("/api/propostas", json=bloq).status_code == 400
+    sb = c.post("/api/propostas", json={"autor": "T", "proposta": {**corpo, "situacao": "rascunho"}}).json()
+    assert c.get(f"/propostas/{sb['id']}/imprimir").status_code == 409
     assert l2["abaixo_minimo"] and l2["mc_aplicada"] < l["mc_aplicada"] and abs(l2["preco"] - l["preco_minimo"] * 0.9) < 1e-6
     # licitação exonerada fora de MG é recusada
     assert c.post("/api/propostas/calcular", json={**corpo, "modo": "tipo", "cnpj": None, "uf": "SP"}).status_code == 400
@@ -280,6 +285,6 @@ def test_proposta_licitacao_exonerada_e_direta(tmp_path, monkeypatch):
     # salvar exige nome; depois numera e imprime
     assert c.post("/api/propostas", json={"proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).status_code == 400
     s = c.post("/api/propostas", json={"autor": "Teste", "proposta": {"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 5}]}}).json()
-    assert s["numero"].endswith("-0001") and len(s["lista"]) == 1
+    assert s["numero"].endswith("-0002") and len(s["lista"]) == 2
     h = c.get(f"/propostas/{s['id']}/imprimir")
     assert h.status_code == 200 and "PROPOSTA COMERCIAL" in h.text and "CLINICA TESTE" in h.text and "DIFAL" in h.text

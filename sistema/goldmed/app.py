@@ -558,6 +558,12 @@ def tela_proposta_imprimir(request: Request, pid: int):
     d = banco.obter_proposta(pid)
     if not d:
         raise HTTPException(404, "Proposta não encontrada")
-    r = propostas.calcular(P, d)  # recalcula com os parâmetros vigentes só para conferência; a impressão usa o que foi salvo
+    r = d.get("calculo") or propostas.calcular(P, d)
+    if r.get("bloqueio") or any(l.get("abaixo_minimo") for l in r.get("linhas", [])):
+        motivos = [f"Item {i + 1} (SKU {l['codigo']}): {l.get('motivo_bloqueio') or 'preço abaixo do mínimo.'}" for i, l in enumerate(r["linhas"]) if l.get("abaixo_minimo")]
+        return HTMLResponse('<!doctype html><meta charset="utf-8"><title>Proposta bloqueada</title><body style="font-family:Arial;max-width:760px;margin:40px auto;color:#222">'
+                            f'<h2 style="color:#ED3237">Proposta {d.get("numero")} bloqueada para impressão</h2>'
+                            '<p>Há item com preço abaixo do mínimo. Corrija o preço na tela Propostas de venda e salve de novo.</p><ul>'
+                            + "".join(f"<li>{m}</li>" for m in motivos) + '</ul><p><a href="/propostas">Voltar para Propostas de venda</a></p></body>', status_code=409)
     return tpl.TemplateResponse(request, "proposta_imprimir.html", {"d": d, "r": d.get("calculo") or r, "empresa": propostas.empresa(),
                                                                     "tipos": propostas.TIPOS, "validade_ate": propostas.validade_ate(d)})

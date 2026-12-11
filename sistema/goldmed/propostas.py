@@ -147,7 +147,7 @@ def calcular_linha(P, venda, entrada, margens):
         exon = {"com_icms": com, "desonerado": com - p, "pct": P["icms"]["mg_destaca"]}
     tb = tab["tabela"]
     lin.update(
-        preco=p, preco_tabela=tb["preco_tabela"], preco_minimo=tb["preco_minimo"], mc_tabela=tb["mc_padrao"],
+        preco=p, preco_tabela=tb["preco_tabela"], preco_minimo=tb["preco_minimo"], mc_tabela=tb["mc_padrao"], mc_minima=tb["mc_min"],
         mc_aplicada=(d["margem_rs"] / (p - d["st_compra_repasse"])) if p else None, margem_rs=d["margem_rs"] / d["preco_sem_cbs"] * p if d["preco_sem_cbs"] else 0,
         abaixo_minimo=p < tb["preco_minimo"] - 0.005, desconto=1 - p / tb["preco_tabela"] if tb["preco_tabela"] else 0,
         regra_icms=d["regra_icms"], icms_pct=d["icms_destacado_pct"], icms_ef_pct=d["icms_efetivo_pct"], difal_pct=d["difal_pct"],
@@ -155,6 +155,14 @@ def calcular_linha(P, venda, entrada, margens):
         cbs_rs=t["cbs_rs"], ibs_rs=t["ibs_rs"], st_rs=st, total_un=p + t["cbs_rs"] + t["ibs_rs"] + st, exon=exon,
         cbs_passos=d["cbs_passos"], avisos=d["avisos"], custo=d["compra"]["custo"],
     )
+    if lin["abaixo_minimo"]:
+        m = lin["mc_aplicada"] or 0
+        pc = lambda x: f"{x * 100:.1f}%".replace(".", ",")
+        lin["motivo_bloqueio"] = (
+            f"Preço R$ {motor._brl(p)} abaixo do mínimo de R$ {motor._brl(tb['preco_minimo'])} para este cliente "
+            f"(margem mínima {pc(tb['mc_min'])}). Com este preço a margem fica em {pc(m)}"
+            + (", ou seja, a venda não cobre o custo e os impostos." if m < 0 else ".")
+            + f" Suba o preço para pelo menos R$ {motor._brl(tb['preco_minimo'])} ou clique em \"voltar\" para usar o preço de tabela.")
     q = qtd or 0
     lin["tot"] = {k: lin[k] * q for k in ("preco", "icms_rs", "difal_rs", "base_cbs", "cbs_rs", "ibs_rs", "st_rs", "total_un", "margem_rs")}
     lin["tot"]["custo"] = d["compra"]["custo"] * q
@@ -178,14 +186,17 @@ def calcular(P, c):
     if pm and ok and soma["total_un"] < pm:
         avisos.append(f"Total abaixo do pedido mínimo da UF ({motor._brl(pm)}): avise o cliente ou inclua o custo de frete.")
     abaixo = [l["codigo"] for l in ok if l["abaixo_minimo"]]
+    bloqueio = None
     if abaixo:
-        avisos.append("Preço abaixo do mínimo (margem menor que a mínima) nos SKUs: " + ", ".join(abaixo) + ". Precisa de aprovação da Diretoria.")
+        bloqueio = ("Proposta bloqueada: " + ("o item " if len(abaixo) == 1 else "os itens ") + ", ".join(abaixo)
+                    + (" está" if len(abaixo) == 1 else " estão") + " com preço abaixo do mínimo (linha em vermelho). "
+                    "Enquanto isso, a proposta só pode ser salva como rascunho: não pode ser enviada, marcada como ganha nem impressa.")
     if c.get("tipo") in ("licitacao", "licitacao_exon") and not (c.get("processo") or "").strip():
         avisos.append("Informe o número do processo / pregão / dispensa: ele aparece no texto da proposta.")
     nomes = {x["id"]: x["nome"] for x in P["perfis"]}
     tipos = {x["id"]: x["nome"] for x in P["clientes"]}
     return {"venda": venda, "perfil_nome": nomes.get(venda["perfil"], venda["perfil"]), "tipo_nome": tipos.get(venda["cliente"], venda["cliente"]),
-            "cliente": clientes.resumo(cli) if cli else None, "linhas": linhas, "totais": soma, "avisos": avisos, "pedido_minimo": pm,
+            "cliente": clientes.resumo(cli) if cli else None, "linhas": linhas, "totais": soma, "avisos": avisos, "bloqueio": bloqueio, "pedido_minimo": pm,
             "frete_pct": motor.frete_pct(P, venda["uf"])}
 
 
@@ -193,6 +204,8 @@ def salvar(P, c, autor):
     if not (autor or "").strip():
         raise ValueError("Escreva seu nome antes de salvar, para o histórico mostrar quem fez a proposta.")
     r = calcular(P, c)
+    if r["bloqueio"] and (c.get("situacao") or "rascunho") != "rascunho":
+        raise ValueError(r["bloqueio"])
     dados = {k: c.get(k) for k in ("id", "tipo", "cnpj", "modo", "uf", "tipo_cliente", "vendedor", "capag", "processo", "orgao", "destinatario_texto",
                                    "condicoes", "itens", "situacao", "data")}
     dados["cliente_nome"] = (r["cliente"] or {}).get("razao_social") or c.get("destinatario_texto") or "—"

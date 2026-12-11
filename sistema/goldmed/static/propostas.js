@@ -94,6 +94,7 @@
       <td class="num">${l.st_rs ? R(l.st_rs) : "—"}</td>
       <td class="num forte">${R(l.tot.total_un)}<br><small>${R(l.total_un)} / un</small></td>
       <td><button type="button" class="i-del sec" title="Tirar o item">✕</button></td></tr>`;
+    if (l.motivo_bloqueio) h += `<tr class="abaixo motivo"><td></td><td colspan="14"><b>Por que está em vermelho:</b> ${esc(l.motivo_bloqueio)}</td></tr>`;
     return h;
   }
   function desenhar() {
@@ -109,7 +110,15 @@
       const v = tr.querySelector(".i-volta"); if (v) v.addEventListener("click", (ev) => { ev.preventDefault(); p.dataset.manual = "0"; lerItens(); calc(); });
       tr.querySelector(".i-del").addEventListener("click", () => { lerItens(); st.itens.splice(i, 1); if (!st.itens.length) st.itens.push({ codigo: "", qtd: 1 }); calc(); desenhar(); });
     });
-    visivel(); totais();
+    visivel(); totais(); travas();
+  }
+  function travas() {
+    const b = !!(res && res.bloqueio);
+    $("#pImprimir").classList.toggle("travado", b);
+    $("#pImprimir").title = b ? "Bloqueado: há item com preço abaixo do mínimo (linha vermelha)" : "Abre a proposta no formato para o cliente. Use Imprimir › Salvar como PDF";
+    [...$("#pSit").options].forEach((o) => { if (o.value !== "rascunho") o.disabled = b; });
+    if (b && $("#pSit").value !== "rascunho") $("#pSit").value = "rascunho";
+    $("#pSalvar").textContent = b ? "Salvar como rascunho" : "Salvar proposta";
   }
   $("#pAddItem").addEventListener("click", () => { lerItens(); st.itens.push({ codigo: "", qtd: 1 }); desenhar(); const ins = document.querySelectorAll("#pItens .i-sku"); ins[ins.length - 1].focus(); });
   $("#pColarLink").addEventListener("click", (e) => { e.preventDefault(); $("#pColarBox").classList.toggle("oculto"); });
@@ -132,6 +141,7 @@
         <span class="chip">${c.contribuinte ? "Contribuinte do ICMS" : "Não contribuinte"}</span>
         <a class="chip link" href="/clientes?cnpj=${esc(c.cnpj)}">Abrir cadastro →</a></p>`;
     }
+    if (res.bloqueio) h += `<div class="bloqueio">${esc(res.bloqueio)}</div>`;
     if (res.avisos.length) h += `<div class="alerta-cot"><b>Antes de enviar:</b><ul>${res.avisos.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></div>`;
     $("#pContexto").innerHTML = h;
   }
@@ -139,7 +149,8 @@
     if (!res || !res.linhas.some((l) => !l.erro)) { $("#pTotais").innerHTML = '<p class="exp">Inclua itens para ver o cálculo do imposto e o total.</p>'; return; }
     const t = res.totais;
     const cx = (r, v, cls = "") => `<div class="${cls}"><span class="rot">${r}</span><b>${R(v)}</b></div>`;
-    let h = `<h2 class="cab-sec">Cálculo do imposto <small class="sub">mesma ordem da nota fiscal do novo modelo</small></h2><div class="nf-quadro">`;
+    let h = res.bloqueio ? `<div class="bloqueio">${esc(res.bloqueio)}</div>` : "";
+    h += `<h2 class="cab-sec">Cálculo do imposto <small class="sub">mesma ordem da nota fiscal do novo modelo</small></h2><div class="nf-quadro">`;
     h += cx("Base de cálculo do ICMS", res.linhas.filter((l) => !l.erro && (l.icms_pct || l.difal_pct)).reduce((s, l) => s + l.base_icms * l.qtd, 0)) + cx("Valor do ICMS", t.icms_rs) + cx("Valor do DIFAL (UF destino)", t.difal_rs);
     if (t.desonerado != null) h += cx("ICMS desonerado", t.desonerado);
     h += cx("ICMS-ST", t.st_rs) + cx("Base de cálculo IBS/CBS", t.base_cbs) + cx("Valor da CBS", t.cbs_rs) + cx("Valor do IBS", t.ibs_rs);
@@ -172,9 +183,9 @@
     const r = await post("/api/propostas", { proposta: corpo(), autor: $("#pAutor").value }); const d = await r.json();
     if (!r.ok) { msg(d.erro, "erro"); return; }
     st.id = d.id; st.numero = d.numero; localStorage.setItem("gm_autor", $("#pAutor").value); visivel(); lista();
-    msg(`Proposta ${d.numero} salva. Use "Imprimir / PDF" para gerar o documento do cliente.`, "ok");
+    msg(res && res.bloqueio ? `Proposta ${d.numero} salva como rascunho. Ela só pode ser impressa depois que todos os preços estiverem no mínimo ou acima.` : `Proposta ${d.numero} salva. Use "Imprimir / PDF" para gerar o documento do cliente.`, res && res.bloqueio ? "erro" : "ok");
   });
-  $("#pImprimir").addEventListener("click", () => { if (!st.id) { msg("Salve a proposta antes de imprimir: o documento usa a versão salva.", "erro"); return; } window.open(`/propostas/${st.id}/imprimir`, "_blank"); });
+  $("#pImprimir").addEventListener("click", () => { if (res && res.bloqueio) { msg(res.bloqueio, "erro"); window.scrollTo({ top: $("#pItens").getBoundingClientRect().top + window.scrollY - 80, behavior: "smooth" }); return; } if (!st.id) { msg("Salve a proposta antes de imprimir: o documento usa a versão salva.", "erro"); return; } window.open(`/propostas/${st.id}/imprimir`, "_blank"); });
   $("#pNova").addEventListener("click", () => { st = novo(); $("#pCnpj").value = ""; $("#pProcesso").value = ""; $("#pDestTexto").value = ""; res = null; hoje(); visivel(); desenhar(); calc(); });
   $("#pEmpSalvar").addEventListener("click", async () => {
     const b = {}; document.querySelectorAll("[data-emp]").forEach((i) => (b[i.dataset.emp] = i.value));

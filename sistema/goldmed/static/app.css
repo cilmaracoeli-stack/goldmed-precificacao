@@ -297,3 +297,6 @@ label.bloco textarea{width:100%;font:inherit;padding:6px;margin-top:4px}
 .prop-itens .i-extra textarea.i-ed{flex:1;width:auto;min-width:0}
 .prop-itens .i-extra input.i-marca{width:110px}
 .prop-itens .i-prod{min-width:330px}
+.prop-itens tr.motivo td{color:#9b1c1f;font-size:12px;padding-top:0;border-top:0}
+.bloqueio{background:#fdecec;border:1px solid #ED3237;border-left:5px solid #ED3237;color:#7a1215;padding:10px 12px;border-radius:4px;margin:8px 0 12px;font-weight:600}
+button.travado{opacity:.55;border-style:dashed}
