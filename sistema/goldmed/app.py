@@ -236,7 +236,7 @@ SENHA_MARGENS = os.environ.get("GOLDMED_SENHA_MARGENS", "")
 def tela_margens_sku(request: Request):
     v = _vigente()
     return tpl.TemplateResponse(request, "margens_sku.html", {
-        "pagina": "margens_sku", "v": v, "P": v["dados"], "produtos": skus.listar(), "pede_senha": bool(SENHA_MARGENS),
+        "pagina": "margens_sku", "v": v, "P": v["dados"], "produtos": skus.listar(), "pede_senha": bool(SENHA_MARGENS), "fornecedores": fornecedores.listar(),
         "textos": ajuda.CAMPOS, "validar": set(),
     })
 
@@ -244,6 +244,37 @@ def tela_margens_sku(request: Request):
 @app.get("/api/skus")
 def api_skus():
     return skus.listar()
+
+
+@app.post("/api/skus/importar")
+async def api_skus_importar(request: Request):
+    """Recebe o relatório de NF-e de entrada do FLUXIS (.xls) ou o cadastro de SKUs (.json). Só inclui SKUs novos."""
+    bruto = (await request.body()).decode("utf-8", errors="ignore")
+    try:
+        if bruto.lstrip().startswith("["):
+            import json as _j
+            n = skus.importar_json(_j.loads(bruto)); forn = None
+        else:
+            n = skus.importar_fluxis(bruto)
+            try:
+                forn = fornecedores.importar_fluxis(bruto)
+            except ValueError:
+                forn = None
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {"novos": n, "fornecedores": forn, "produtos": skus.listar()}
+
+
+@app.post("/api/skus")
+async def api_sku_novo(request: Request):
+    corpo = await request.json()
+    if corpo.get("perfil") != "diretoria":
+        return JSONResponse({"erro": "Só o perfil Diretoria pode cadastrar SKUs."}, status_code=403)
+    try:
+        p = skus.cadastrar(corpo)
+    except ValueError as e:
+        return JSONResponse({"erro": str(e)}, status_code=400)
+    return {"produto": p, "produtos": skus.listar()}
 
 
 @app.get("/api/skus/{codigo}/historico")

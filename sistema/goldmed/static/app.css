@@ -194,3 +194,6 @@ th .info{border-color:#fff;background:transparent;color:#fff}
 .exemplo{border:1px solid var(--linha);border-radius:8px;padding:6px 12px;margin:8px 0}.exemplo summary{font-weight:600;color:var(--marinho);font-size:13px}
 .comparativo td{vertical-align:top;font-size:12.5px;white-space:normal}
 @media (max-width:1279px){.f-linha{grid-template-columns:1fr}}
+.sku-acoes{display:flex;gap:8px;align-items:center;margin-bottom:8px}.novo-sku{margin:0 0 10px;font-size:12.5px}.novo-sku summary{color:var(--marinho);font-weight:600}
+.sku-lista .cadforn-novo label{flex:1 1 120px}.sku-lista .cadforn-novo label.largo{flex:1 1 100%}
+#tabSku input.mini{width:58px}#tabSku td,#tabSku th{padding-left:6px;padding-right:6px}.sku-editor{min-width:0;overflow-x:auto}

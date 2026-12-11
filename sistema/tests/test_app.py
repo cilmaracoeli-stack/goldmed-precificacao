@@ -98,3 +98,25 @@ def test_margem_por_sku_permissao_e_uso_no_calculo(tmp_path, monkeypatch):
     outro = c.post("/api/compor", json={"item": item, "venda": {"uf": "MG", "perfil": "pj_cf", "cliente": "clinica"}}).json()
     assert outro["tabela"]["origem"] == "tipo de cliente"
     assert c.get("/api/skus/1161/historico").json()[0]["autor"] == "X"
+
+
+def test_importa_skus_novos_do_fluxis_e_cadastro_manual(tmp_path, monkeypatch):
+    from goldmed import banco, skus
+    monkeypatch.setattr(banco, "CAMINHO", str(tmp_path / "p.db"))
+    monkeypatch.setattr(skus, "BASE_LOCAL", str(tmp_path / "nao_existe.json"))
+    cab = "".join(f"<Cell><Data>{h}</Data></Cell>" for h in ["#", "#Ent", "Entidade", "CpfCnpj", "Cidade", "Estado", "Dt Emissão", "Utilização", "#Prod.", "Nome", "NCM", "CFOP", "UN", "Preço", "% ICMS"])
+    def linha(*v): return "<Row>" + "".join(f"<Cell><Data>{x}</Data></Cell>" for x in v) + "</Row>"
+    xml = "<Row>" + cab + "</Row>" + linha(1, 9, "FORN LTDA", "11.222.333/0001-81", "X", "SP", "2026-12-01T00:00:00", "Compra Mercadorias", "9999", "PRODUTO NOVO", "30059090", "2102", "Un", "10.5", "12") \
+        + linha(2, 9, "FORN LTDA", "11.222.333/0001-81", "X", "SP", "2026-12-01T00:00:00", "Compra Uso e Consumo", "8888", "CANETA", "", "2102", "Un", "1", "0")
+    from goldmed.app import app
+    c = TestClient(app)
+    r = c.post("/api/skus/importar", content=xml.encode()).json()
+    assert r["novos"] == 1
+    p = next(x for x in r["produtos"] if x["codigo"] == "9999")
+    assert p["nf_valor"] == 10.5 and p["aliq_icms_compra"] == 0.12 and p["canal"] == "nacional"
+    assert not any(x["codigo"] == "8888" for x in r["produtos"])
+    assert c.post("/api/skus/importar", content=xml.encode()).json()["novos"] == 0
+    assert c.post("/api/skus", json={"perfil": "comercial", "codigo": "7777", "descricao": "X"}).status_code == 403
+    ok = c.post("/api/skus", json={"perfil": "diretoria", "codigo": "7777", "descricao": "Curativo teste", "canal": "importado", "fob_usd": 1.2}).json()
+    assert ok["produto"]["fob_usd"] == 1.2
+    assert c.post("/api/skus", json={"perfil": "diretoria", "codigo": "7777", "descricao": "dup"}).status_code == 400

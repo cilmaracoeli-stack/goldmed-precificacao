@@ -19,9 +19,9 @@
 <details class="guia" id="guia" open>
   <summary>Como usar esta tela</summary>
   <ol>
-    <li><b>Escolha o SKU</b> na lista à esquerda. Use a busca para achar pelo código ou pelo nome.</li>
+    <li><b>Escolha o SKU</b> na lista à esquerda (todos os SKUs da base, por fornecedor). Use a busca para achar pelo código ou pelo nome. SKUs novos entram pelo botão "Importar SKUs novos (FLUXIS)" ou pelo cadastro manual.</li>
     <li><b>Preencha só o que for diferente.</b> Para cada tipo de cliente há três margens: <b>mínima</b> (limite do desconto do vendedor), <b>da tabela</b> (usada no preço de tabela) e <b>máxima</b>. Campo vazio = vale a margem do tipo de cliente, que aparece em cinza.</li>
-    <li><b>Confira o preço</b> na coluna da direita: preço de tabela sem CBS em MG e o desconto máximo que resulta da margem mínima. Recalcula na hora, antes de salvar.</li>
+    <li><b>Confira o preço</b> nas colunas da direita: preço de tabela sem CBS e com CBS em MG e o desconto máximo que resulta da margem mínima. Recalcula na hora, antes de salvar.</li>
     <li><b>Salve</b> com seu nome. Para repetir as mesmas margens nos outros modelos da linha (ex.: todos os Silotull), use "Salvar e aplicar a toda a linha".</li>
   </ol>
   <p>Regras: mínima ≤ tabela ≤ máxima. Margens e tipos de cliente ainda serão validados com a Teresinha.</p>
@@ -29,6 +29,23 @@
 
 <div class="sku-grade">
   <section class="card sku-lista">
+    <div class="sku-acoes">
+      <label class="sec botao-arquivo" title="Inclui os SKUs novos que aparecerem nas compras. SKUs já cadastrados não mudam.">Importar SKUs novos (FLUXIS)<input type="file" id="arqSkus" accept=".xls,.xml,.json"></label>
+      {{ m.info("No FLUXIS, emita o relatório 'Analítico de NFe' com tipo de nota Entrada e exporte em Excel (.xls). O sistema inclui os SKUs que ainda não estão na lista (só compras de mercadorias) e os fornecedores novos. Também aceita o arquivo de cadastro de SKUs (.json).") }}
+    </div>
+    <details class="novo-sku" id="novoSku"><summary>+ Cadastrar SKU manualmente</summary>
+      <div class="cadforn-novo">
+        <label>Código (igual ao Fluxis)<input id="nsCod"></label>
+        <label class="largo">Descrição<input id="nsDesc"></label>
+        <label>Canal<select id="nsCanal"><option value="importado">Importado direto</option><option value="nacional">Fornecedor nacional</option></select></label>
+        <label>NCM<input id="nsNcm"></label>
+        <label>FOB US$ / NF R$<input id="nsCusto" type="number" step="any"></label>
+        <label>ICMS compra (%)<input id="nsIcms" type="number" step="any" placeholder="só nacional"></label>
+        <label class="largo">Fornecedor<input id="nsForn" list="listaFornSku"></label>
+        <button type="button" class="sec" id="nsSalvar">Cadastrar</button>
+      </div>
+      <datalist id="listaFornSku">{% for f in fornecedores %}<option value="{{ f.razao_social }}">{% endfor %}</datalist>
+    </details>
     <input id="filtroSku" placeholder="Buscar SKU por código ou nome" autocomplete="off">
     <div class="sku-canal"><label><input type="radio" name="canalSku" value="" checked> Todos</label><label><input type="radio" name="canalSku" value="importado"> Importados</label><label><input type="radio" name="canalSku" value="nacional"> Nacionais</label></div>
     <ul id="listaSku"></ul>

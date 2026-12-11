@@ -9,11 +9,90 @@ import os
 from . import banco
 
 BASE = os.path.join(os.path.dirname(__file__), "produtos_teste.json")
+# cadastro completo de SKUs: arquivo local do servidor (fica fora do GitHub, tem custos)
+BASE_LOCAL = os.environ.get("GOLDMED_PRODUTOS", os.path.join(os.path.dirname(__file__), "..", "dados", "produtos_base.json"))
 
 
 def semear():
+    n = 0
     with open(BASE, encoding="utf-8") as f:
-        return banco.gravar_produtos(json.load(f), "SKUs de teste pedidos pela Cilmara (11/12/2026)")
+        n += banco.gravar_produtos(json.load(f), "SKUs de teste pedidos pela Cilmara (11/12/2026)")
+    if os.path.exists(BASE_LOCAL):
+        with open(BASE_LOCAL, encoding="utf-8") as f:
+            n += banco.gravar_produtos(json.load(f), "cadastro de SKUs da base GoldMed")
+    return n
+
+
+def importar_json(lista):
+    if not isinstance(lista, list) or not all(isinstance(p, dict) and p.get("codigo") for p in lista):
+        raise ValueError("Arquivo de produtos inválido.")
+    return banco.gravar_produtos(lista, "importação de cadastro de SKUs")
+
+
+def ler_fluxis(texto):
+    """SKUs das NF-e de entrada do FLUXIS (só compras de mercadorias). Importado direto = CFOP 3.xxx."""
+    import re
+    from html import unescape
+    H, achados = None, {}
+    for r in re.findall(r"<Row[^>]*>(.*?)</Row>", texto, re.S):
+        cel, i = {}, 0
+        for attrs, corpo in re.findall(r"<Cell([^>]*)>(.*?)</Cell>", r, re.S):
+            m = re.search(r'ss:Index="(\d+)"', attrs)
+            if m:
+                i = int(m.group(1)) - 1
+            cel[i] = unescape(re.sub(r"<[^>]+>", "", corpo)).strip()
+            i += 1
+        if cel.get(0) == "#" and cel.get(1) == "#Ent":
+            H = {v: k for k, v in cel.items()}
+            continue
+        if not H or "#Prod." not in H:
+            continue
+        g = lambda k: cel.get(H.get(k, -1), "")
+        if g("Utilização") != "Compra Mercadorias" or not g("#Prod."):
+            continue
+        cod, dt = g("#Prod."), g("Dt Emissão")[:10]
+        if cod in achados and achados[cod]["_dt"] >= dt:
+            continue
+        imp = g("CFOP").replace(".", "").startswith("3")
+        num = lambda k: float(g(k).replace(",", ".") or 0) if re.match(r"^-?[\d.,]+$", g(k) or "") else 0.0
+        p = {"codigo": cod, "descricao": g("Nome"), "canal": "importado" if imp else "nacional", "ncm": re.sub(r"\D", "", g("NCM")),
+             "un": g("UN"), "fornecedor": g("Entidade"), "grupo": g("Entidade"), "_dt": dt, "ultima_compra": dt}
+        if imp:
+            p.update(fob_usd=None, sem_custo=True)
+        else:
+            pr = num("Preço"); al = num("% ICMS")
+            p.update(nf_valor=pr or None, aliq_icms_compra=(al / 100 if al > 1 else al) if al else 0.0, sem_custo=not pr)
+        achados[cod] = p
+    for p in achados.values():
+        p.pop("_dt", None)
+    return list(achados.values())
+
+
+def importar_fluxis(texto):
+    lidos = ler_fluxis(texto)
+    if not lidos:
+        raise ValueError("Nenhum produto encontrado. Use o relatório 'Analítico de NFe' do FLUXIS, tipo de nota Entrada, exportado em Excel.")
+    return banco.gravar_produtos(lidos, "importação FLUXIS (NF-e de entrada)")
+
+
+def cadastrar(d):
+    cod = str(d.get("codigo") or "").strip()
+    desc = str(d.get("descricao") or "").strip()
+    if not cod or len(desc) < 3:
+        raise ValueError("Informe o código do SKU (igual ao Fluxis) e a descrição.")
+    if any(p["codigo"] == cod for p in banco.listar_produtos()):
+        raise ValueError(f"O SKU {cod} já está cadastrado.")
+    canal = "importado" if d.get("canal") == "importado" else "nacional"
+    num = lambda k: float(d[k]) if d.get(k) not in (None, "") else None
+    p = {"codigo": cod, "descricao": desc, "canal": canal, "ncm": str(d.get("ncm") or ""), "un": d.get("un") or "",
+         "fornecedor": d.get("fornecedor") or "", "grupo": d.get("grupo") or d.get("fornecedor") or ""}
+    if canal == "importado":
+        p.update(fob_usd=num("fob_usd"), fob_estimado=False)
+    else:
+        p.update(nf_valor=num("nf_valor"), aliq_icms_compra=num("aliq_icms_compra") or 0.0)
+    p["sem_custo"] = (p.get("fob_usd") if canal == "importado" else p.get("nf_valor")) in (None, 0)
+    banco.gravar_produtos([p], "cadastro manual")
+    return p
 
 
 def listar():
