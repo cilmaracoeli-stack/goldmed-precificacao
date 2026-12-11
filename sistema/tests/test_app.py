@@ -409,3 +409,19 @@ def test_vendedor_responsavel_qualquer_vendedor(tmp_path, monkeypatch):
     assert 'value="Fulana de Tal"' in html and 'value="Evandro"' in html
     r = c.post("/api/propostas/calcular", json={"tipo": "direta", "modo": "cnpj", "cnpj": "11222333000181", "itens": [{"codigo": "1108", "qtd": 1}]}).json()
     assert r["cliente"]["vendedor_fluxis"] == "Fulana de Tal"
+
+
+def test_importado_por_terceiros_icms_4_fora_de_mg():
+    """Cilmara 11/12 (SKU 1995 Missner): nacional comprado com ICMS de 4% é importado por terceiros -> vende p/ fora de MG com 4%."""
+    import copy
+    from goldmed import skus, propostas, padroes, motor
+    p = {"codigo": "1995", "canal": "nacional", "descricao": "CURATIVO ALGINATO", "nf_valor": 19.587, "aliq_icms_compra": 0.04,
+         "fornecedor": "MISSNER & MISSNER LTDA", "enquadramento": "geral"}
+    assert skus.origem_importada(p) and not skus.origem_importada({**p, "aliq_icms_compra": 0.12})
+    assert not skus.origem_importada({**p, "origem_importada": False})
+    P = copy.deepcopy(padroes.PADROES)
+    it = propostas.item_do_produto(p)
+    d = motor.compor(P, it, {"uf": "SP", "perfil": "pj_rev", "cliente": "rev_atac"})
+    assert abs(d["icms_destacado_pct"] - 0.04) < 1e-9
+    d = motor.compor(P, it, {"uf": "MG", "perfil": "pj_rev", "cliente": "rev_atac"})
+    assert abs(d["icms_destacado_pct"] - 0.18) < 1e-9

@@ -68,6 +68,7 @@ def salvar_empresa(d):
 
 def item_do_produto(p):
     base = {"codigo": p["codigo"], "enquadramento": p.get("enquadramento") or "geral", "icms_isento": skus.isento_icms(p),
+            "origem_importada": skus.origem_importada(p),
             "st_sujeito": bool(p.get("st_sujeito")), "mva": p.get("mva")}
     if p["canal"] == "importado":
         return {**base, "canal": "importado", "fob_usd": p.get("fob_usd")}

@@ -89,7 +89,7 @@
     const p = atual, linhas = lerLinhas();
     if (p.sem_custo) { document.querySelectorAll("#tabSku .preco, #tabSku .precocbs, #tabSku .desc").forEach((x) => (x.textContent = "sem custo")); return; }
     const item = p.canal === "importado" ? { canal: "importado", fob_usd: p.fob_usd, enquadramento: p.enquadramento || "geral", codigo: p.codigo, icms_isento: !!p.icms_isento }
-      : { canal: "nacional", nf_valor: p.nf_valor, aliq_icms_compra: p.aliq_icms_compra ?? 0.18, enquadramento: p.enquadramento || "geral", codigo: p.codigo, fornecedor: p.fornecedor, icms_isento: !!p.icms_isento };
+      : { canal: "nacional", nf_valor: p.nf_valor, aliq_icms_compra: p.aliq_icms_compra ?? 0.18, enquadramento: p.enquadramento || "geral", codigo: p.codigo, fornecedor: p.fornecedor, icms_isento: !!p.icms_isento, origem_importada: !!p.origem_importada };
     await Promise.all(TIPOS.map(async (t) => {
       const venda = { uf: "MG", perfil: PERFIL_VENDA[t.id] || "pj_cf", cliente: t.id, capag: "A", margem_sku: linhas[t.id] };
       const r = await fetch("/api/compor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item, venda }) });

@@ -139,6 +139,18 @@ def isento_icms(p):
     return bool(p.get("icms_isento")) or "MEMBRACEL" in str(p.get("descricao") or "").upper()
 
 
+def origem_importada(p):
+    """Importado por terceiros (Cilmara 11/12, SKU 1995 Missner): produto nacional comprado com ICMS interestadual de 4%
+    (Res. Senado 13/2012, só para mercadoria importada) -> na venda para fora de MG a GoldMed também destaca 4%.
+    Marcação manual "origem_importada" (True/False) prevalece; sem ela, vale o ICMS da compra entre 2,5% e 4,5%."""
+    if p.get("origem_importada") is not None:
+        return bool(p["origem_importada"])
+    if p.get("canal") != "nacional":
+        return False
+    a = p.get("aliq_icms_compra")
+    return a is not None and 0.025 <= float(a) <= 0.045
+
+
 def listar():
     margens = banco.margens_sku()
     # fora_da_lista: produtos retirados da lista a pedido (ex.: itens Kwality sem ANVISA, 11/12/2026)
@@ -146,6 +158,7 @@ def listar():
     for p in ps:
         p["margens"] = margens.get(p["codigo"], {})
         p["icms_isento"] = isento_icms(p)
+        p["origem_importada"] = origem_importada(p)
     return ps
 
 
