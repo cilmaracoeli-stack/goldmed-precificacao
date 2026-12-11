@@ -24,8 +24,8 @@
     <p>Vendas</p>
     <a href="/propostas" class="{% if pagina=='propostas' %}on{% endif %}"><i>✎</i>Propostas de venda</a>
     <a href="/clientes" class="{% if pagina=='clientes' %}on{% endif %}"><i>◉</i>Clientes e CNPJ</a>
-    <p>Fiscal</p>
     {% if perfil_atual != 'comercial' %}
+    <p>Fiscal</p>
     <a href="/parametros#s2"><i>%</i>Regras de ICMS</a>
     <a href="/parametros#s1"><i>§</i>CBS e LC 214</a>
     {% endif %}

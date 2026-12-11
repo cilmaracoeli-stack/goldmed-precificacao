@@ -322,3 +322,12 @@ def test_perfil_comercial_sem_parametros_e_margens(tmp_path, monkeypatch):
     # volta para Comercial sem senha
     assert c.post("/api/perfil", json={"perfil": "comercial"}).status_code == 200
     assert c.get("/margens-sku").status_code == 403
+
+
+def test_membracel_isento_em_todas_as_ufs():
+    from goldmed import motor, padroes, propostas
+    P = padroes.padroes(); P["compra"]["ptax"] = None
+    p = {"codigo": "1842", "canal": "nacional", "descricao": "MEMBRACEL - 7,5X10CM", "nf_valor": 319.82, "aliq_icms_compra": 0.0, "enquadramento": "anexo_iv"}
+    for uf, perfil in (("MG", "pj_cf"), ("SP", "pj_cf"), ("BA", "pj_rev")):
+        d = motor.compor(P, propostas.item_do_produto(p), {"uf": uf, "perfil": perfil, "cliente": "hospital"})
+        assert d["icms_destacado_pct"] == 0 and d["difal_pct"] == 0 and d["st_venda"] == 0 and "01/99" in d["regra_icms"]

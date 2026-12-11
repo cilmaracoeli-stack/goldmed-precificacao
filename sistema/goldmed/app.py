@@ -139,7 +139,6 @@ CENARIOS = [
 ROTULOS_VALIDAR = {
     "fcp_al_rj": "FCP: confirmar com o Matheus se nossas NCMs têm incidência em Alagoas (hoje 1%) e no RJ (hoje 2%)",
     "clientes": "Tipos de cliente, margens e CAPAG (validar com a Teresinha)",
-    "membracel_icms": "Membracel (NCM 3006.10.90): a Vuelo vende isento de ICMS (Convênio ICMS 01/99). Confirmar com o Matheus se a revenda da GoldMed também é isenta em MG e nas outras UFs (hoje o sistema cobra ICMS)",
     "margens_sku": "Margens de contribuição diferenciadas por SKU: definir em conjunto com a Teresinha (até lá valem as margens do tipo de cliente)",
     "federais.irpj_csll_no_preco": "IRPJ 1,2% e CSLL 1,0% no preço: sem previsão de lucro real em 2027, tirar dá competitividade, mas exige comprovar o prejuízo (validar com a Teresinha)",
 }
@@ -147,6 +146,7 @@ VALIDADAS = [
     "Reduções da CBS por anexo da LC 214 (Anexo IV: 60%, e zero para órgão público e CEBAS)",
     "Alíquota da CBS 2027: 10,40% (referência do Senado)",
     "CBS na base do ICMS e do DIFAL",
+    "Membracel isento de ICMS em todo o território nacional (Convênio ICMS 01/99), confirmado pela Cilmara",
     "ICMS e DIFAL fora da base da CBS (LC 214, art. 12, § 2º, V; conferido na NF-e da Vuelo)",
     "Redutor de compras governamentais 2027",
     "MVA padrão de 65,83% (MVA por NCM)",

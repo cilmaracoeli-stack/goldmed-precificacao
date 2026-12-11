@@ -237,7 +237,7 @@ def compor(P, item, venda):
     isento = bool(item.get("icms_isento"))
     difal = 0.0
     if isento or perfil["exonerado"]:
-        icms_dest, icms_ef, regra = 0.0, 0.0, "Isento" if isento else "Exonerado (MG)"
+        icms_dest, icms_ef, regra = 0.0, 0.0, "Isento de ICMS (Conv. ICMS 01/99)" if isento else "Exonerado (MG)"
     elif mg:
         icms_dest = ic["mg_destaca"]
         icms_ef = ic["mg_efetivo"] if (imp and ic["regime_especial_importado"]) else icms_dest

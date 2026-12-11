@@ -134,12 +134,18 @@ def cadastrar(d):
     return p
 
 
+def isento_icms(p):
+    """Isenção de ICMS em todo o território nacional (Convênio ICMS 01/99): Membracel (confirmado pela Cilmara, 11/12/2026)."""
+    return bool(p.get("icms_isento")) or "MEMBRACEL" in str(p.get("descricao") or "").upper()
+
+
 def listar():
     margens = banco.margens_sku()
     # fora_da_lista: produtos retirados da lista a pedido (ex.: itens Kwality sem ANVISA, 11/12/2026)
     ps = sorted((p for p in banco.listar_produtos() if not p.get("fora_da_lista")), key=lambda p: (p.get("canal") != "importado", p.get("grupo") or "", bool(p.get("sem_sku")), p["descricao"]))
     for p in ps:
         p["margens"] = margens.get(p["codigo"], {})
+        p["icms_isento"] = isento_icms(p)
     return ps
 
 
