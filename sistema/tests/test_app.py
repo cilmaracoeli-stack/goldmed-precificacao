@@ -597,3 +597,13 @@ def test_le_xml_da_nfe_e_mostra_divergencias(tmp_path, monkeypatch):
     l = pv["linhas"][0]
     campos = {x["campo"] for x in l["divergencias"]}
     assert {"ICMS na compra", "Enquadramento CBS"} <= campos and l["conferir"] and pv["resumo"]["divergencias"] == 1
+
+
+def test_proposta_impressa_mostra_icms_e_difal(tmp_path, monkeypatch):
+    """Cilmara 15/12: proposta mostra o valor do ICMS de referência destacado e do DIFAL."""
+    c = _base_clientes(tmp_path, monkeypatch)
+    c.get("/propostas")
+    base = {"tipo": "direta", "modo": "tipo", "tipo_cliente": "hospital", "uf": "SP", "itens": [{"codigo": "1108", "qtd": 10}], "vendedor_nome": "Evandro"}
+    s = c.post("/api/propostas", json={"proposta": base, "autor": "Ana"}).json()
+    html = c.get(f"/propostas/{s['id']}/imprimir").text
+    assert "ICMS unit. (incluso)" in html and "DIFAL unit. (incluso)" in html and "ICMS destacado (referência" in html

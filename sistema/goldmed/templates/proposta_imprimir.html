@@ -50,10 +50,15 @@
 CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% endif %}</div>
   <h1>PROPOSTA COMERCIAL</h1>
   <p class="intro">A empresa <b>{{ empresa.razao_social }}</b>, inscrita no CNPJ nº {{ empresa.cnpj }}, situada à {{ empresa.endereco }}, apresenta sua <b>PROPOSTA COMERCIAL</b>{% if d.processo %} para o(a) <b>{{ d.processo }}</b>{% endif %}:</p>
+  {%- set ok_l = r.linhas|rejectattr("erro")|list -%}
+  {%- set tem_icms = (ok_l|selectattr("icms_rs")|list|length > 0) and not exon -%}
+  {%- set tem_difal = ok_l|selectattr("difal_rs")|list|length > 0 -%}
   <table>
     <thead><tr>
       <th>Item</th><th>Quant.</th><th>Unid.</th><th>Produto</th>
       {% if exon %}<th>Valor unit. com ICMS</th><th>Valor unit. sem ICMS</th>{% else %}<th>Valor unit.{% if tem_cbs %} sem CBS{% endif %}</th>{% endif %}
+      {% if tem_icms %}<th>ICMS unit. (incluso)</th>{% endif %}
+      {% if tem_difal %}<th>DIFAL unit. (incluso)</th>{% endif %}
       {% if tem_cbs %}<th>CBS unit.</th>{% endif %}
       {% if exon %}<th>Valor total com ICMS</th><th>Valor total sem ICMS</th>{% endif %}
       <th>Valor total{% if tem_cbs %} com CBS{% endif %}</th>
@@ -67,6 +72,8 @@ CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% 
           <div class="imp">Impostos da linha: ICMS {{ pc(l.icms_pct) }}{% if l.icms_rs %} (R$ {{ brl(l.icms_rs * l.qtd) }}){% endif %}{% if l.exon %} desonerado R$ {{ brl(l.exon.desonerado * l.qtd) }}{% endif %}{% if l.difal_pct %} · DIFAL {{ pc(l.difal_pct) }} (R$ {{ brl(l.difal_rs * l.qtd) }}){% endif %} · CBS {{ pc(l.cbs_pct) }} (R$ {{ brl(l.cbs_rs * l.qtd) }}){% if l.ibs_rs %} · IBS R$ {{ brl(l.ibs_rs * l.qtd) }}{% endif %}{% if l.st_rs %} · ICMS-ST R$ {{ brl(l.st_rs * l.qtd) }}{% endif %}</div></td>
         {% if exon %}<td class="n">R$ {{ brl(l.exon.com_icms if l.exon else l.preco) }}</td>{% endif %}
         <td class="n">R$ {{ brl(l.preco) }}</td>
+        {% if tem_icms %}<td class="n">{% if l.icms_rs %}R$ {{ brl(l.icms_rs) }}<br><small>{{ pc(l.icms_pct) }}</small>{% else %}isento{% endif %}</td>{% endif %}
+        {% if tem_difal %}<td class="n">{% if l.difal_rs %}R$ {{ brl(l.difal_rs) }}<br><small>{{ pc(l.difal_pct) }}</small>{% else %}—{% endif %}</td>{% endif %}
         {% if tem_cbs %}<td class="n">R$ {{ brl(l.cbs_rs) }}</td>{% endif %}
         {% if exon %}<td class="n">R$ {{ brl(l.tot.com_icms if l.exon else l.tot.preco) }}</td><td class="n">R$ {{ brl(l.tot.preco) }}</td>{% endif %}
         <td class="n"><b>R$ {{ brl(l.tot.total_un) }}</b></td>
@@ -77,10 +84,11 @@ CNPJ: {{ r.cliente.cnpj_fmt }}{% else %}{{ r.tipo_nome }} · {{ r.venda.uf }}{% 
   <div class="quadro">
     {% if exon %}<div><span>Total com ICMS</span><b>R$ {{ brl(r.totais.com_icms) }}</b></div><div><span>ICMS desonerado</span><b>R$ {{ brl(r.totais.desonerado) }}</b></div>{% endif %}
     <div><span>Valor dos produtos{% if exon %} sem ICMS{% endif %}</span><b>R$ {{ brl(r.totais.preco) }}</b></div>
+    {% if tem_icms and r.totais.icms_rs %}<div><span>ICMS destacado (referência, incluso no valor)</span><b>R$ {{ brl(r.totais.icms_rs) }}</b></div>{% endif %}
     <div><span>Base de cálculo CBS</span><b>R$ {{ brl(r.totais.base_cbs) }}</b></div>
     <div><span>CBS</span><b>R$ {{ brl(r.totais.cbs_rs) }}</b></div>
     {% if r.totais.ibs_rs %}<div><span>IBS</span><b>R$ {{ brl(r.totais.ibs_rs) }}</b></div>{% endif %}
-    {% if r.totais.difal_rs %}<div><span>DIFAL (incluso)</span><b>R$ {{ brl(r.totais.difal_rs) }}</b></div>{% endif %}
+    {% if r.totais.difal_rs %}<div><span>DIFAL (UF de destino, incluso no valor)</span><b>R$ {{ brl(r.totais.difal_rs) }}</b></div>{% endif %}
     {% if r.totais.st_rs %}<div><span>ICMS-ST</span><b>R$ {{ brl(r.totais.st_rs) }}</b></div>{% endif %}
     <div class="tot"><span>Valor total da proposta</span><b>R$ {{ brl(r.totais.total_un) }}</b></div>
   </div>
