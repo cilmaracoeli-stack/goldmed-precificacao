@@ -97,11 +97,17 @@
     <ul class="hist">{% for h in historico %}<li><b>nº {{ h.id }}</b> {{ h.nota }}<small>{{ h.criado_em[:16].replace('T',' ') }}{% if h.autor %} · {{ h.autor }}{% endif %}</small></li>{% endfor %}</ul>
   </section>{% endif %}
 
+  {% if perfil_de(request) != 'comercial' %}<section class="card" data-card="margens" data-nome="Margens de contribuição">
+    <div class="card-cab"><h2>Margens de contribuição {{ m.info("Onde a Diretoria altera a margem: padrão por tipo de cliente (vale para todos os produtos) ou margem própria por linha de produto ou por SKU (substitui o padrão só naquele produto).") }}</h2></div>
+    <div class="atalhos"><a href="/parametros#s5">Por tipo de cliente (padrão)</a><a href="/margens-sku">Por linha de produto</a><a href="/margens-sku">Por SKU</a></div>
+    <p class="exp">Alteração só pelo perfil Diretoria. Em Margem por SKU, clique no nome da linha (ou em "Editar a linha") para gravar a mesma margem em todos os SKUs dela.</p>
+  </section>{% endif %}
+
   <section class="card" data-card="atalhos" data-nome="Atalhos">
     <div class="card-cab"><h2>Atalhos</h2></div>
     <div class="atalhos">
       {% if perfil_de(request) == 'comercial' %}<a href="/tabela-precos">Tabela de preços</a><a href="/propostas">Propostas de venda</a><a href="/clientes">Clientes e CNPJ</a>
-      {% else %}<a href="/parametros#s1">CBS e LC 214</a><a href="/parametros#s2">ICMS</a><a href="/parametros#s5">Margens por tipo de cliente</a><a href="/parametros#s4">Frete por região</a><a href="/propostas">Propostas de venda</a>{% endif %}
+      {% else %}<a href="/parametros#s1">CBS e LC 214</a><a href="/parametros#s2">ICMS</a><a href="/parametros#s5">Margens por tipo de cliente</a><a href="/margens-sku">Margem por linha / SKU</a><a href="/parametros#s4">Frete por região</a><a href="/propostas">Propostas de venda</a>{% endif %}
     </div>
   </section>
 </div>

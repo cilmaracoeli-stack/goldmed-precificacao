@@ -1,12 +1,19 @@
 (function () {
   const PADRAO = {
-    diretoria: ["cbs", "versao", "pend", "custo", "quadro", "composicao", "proximos", "historico"],
+    diretoria: ["cbs", "versao", "pend", "custo", "margens", "quadro", "composicao", "proximos", "historico"],
     comercial: ["cbs", "atalhos", "proximos", "tarefas"],
     fiscal: ["cbs", "pend", "versao", "custo", "tarefas", "quadro", "historico", "atalhos"],
   };
   const cards = [...document.querySelectorAll("[data-card]")];
   const perfil = () => document.getElementById("perfilUsuario").value;
-  const lerCfg = () => JSON.parse(localStorage.getItem("gm_cards_" + perfil()) || "null") || PADRAO[perfil()];
+  const NOVOS = { margens: ["diretoria"] };  // cards novos aparecem uma vez mesmo para quem já personalizou
+  const lerCfg = () => {
+    const k = "gm_cards_" + perfil(), c = JSON.parse(localStorage.getItem(k) || "null");
+    if (!c) return PADRAO[perfil()];
+    Object.entries(NOVOS).forEach(([card, ps]) => { const f = "gm_card_visto_" + card + "_" + perfil();
+      if (ps.includes(perfil()) && !localStorage.getItem(f)) { if (!c.includes(card)) c.push(card); localStorage.setItem(k, JSON.stringify(c)); localStorage.setItem(f, "1"); } });
+    return c;
+  };
   function aplicar() {
     const on = lerCfg();
     cards.forEach((c) => c.classList.toggle("oculto", !on.includes(c.dataset.card)));

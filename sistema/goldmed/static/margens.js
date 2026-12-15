@@ -27,7 +27,7 @@
     const vis = PRODUTOS.filter((p) => ok(p) && (!q || [p.codigo, p.descricao, p.grupo, p.anvisa, p.codigo_fornecedor].join(" ").toUpperCase().includes(q)));
     let h = "", g = null;
     vis.forEach((p) => {
-      if (p.grupo !== g) { g = p.grupo; h += `<li class="grupo">${esc(g || "Sem linha")}</li>`; }
+      if (p.grupo !== g) { g = p.grupo; h += `<li class="grupo"${g ? ` data-g="${esc(g)}" title="Clique para editar as margens da linha inteira" style="cursor:pointer"` : ""}>${esc(g || "Sem linha")}</li>`; }
       const n = Object.keys(p.margens || {}).length;
       h += `<li class="sku${atual && atual.codigo === p.codigo ? " on" : ""}" data-c="${esc(p.codigo)}"><b>${esc(p.sem_sku ? "sem SKU" : p.codigo)}</b> ${esc(p.descricao)}${p.anvisa ? `<span class="chip anvisa" title="Registro ANVISA">ANVISA ${esc(p.anvisa)}</span>` : (p.canal === "importado" ? `<span class="chip alerta-chip">sem ANVISA</span>` : "")}${p.sem_sku ? `<span class="chip semsku" title="Está na tabela de importados, mas não tem SKU no Fluxis">cadastrar no Fluxis</span>` : ""}${n ? `<span class="chip ok">margem própria · ${n}</span>` : ""}${p.sem_custo ? `<span class="chip alerta-chip">sem custo</span>` : ""}${p.obsoleto ? `<span class="chip alerta-chip" title="${esc(p.obsoleto_motivo || "")}">obsoleto</span>` : ""}${p.codigo_fornecedor && p.canal === "nacional" ? `<span class="chip">${esc(p.codigo_fornecedor)}</span>` : ""}</li>`;
     });
@@ -37,7 +37,37 @@
   }
   $("#filtroSku").addEventListener("input", lista);
   document.querySelectorAll("[name=canalSku]").forEach((r) => r.addEventListener("change", lista));
-  $("#listaSku").addEventListener("click", (e) => { const li = e.target.closest("li.sku"); if (li) abrir(li.dataset.c); });
+  $("#listaSku").addEventListener("click", (e) => {
+    const li = e.target.closest("li.sku"); if (li) { abrir(li.dataset.c); return; }
+    const g = e.target.closest("li.grupo"); if (g && g.dataset.g) abrirLinha(g.dataset.g);
+  });
+
+  // ---------- painel inicial: editar por linha ou por SKU ----------
+  function painelLinhas() {
+    const grupos = {};
+    PRODUTOS.filter((p) => p.grupo && !p.obsoleto).forEach((p) => {
+      const g = grupos[p.grupo] || (grupos[p.grupo] = { n: 0, proprio: 0, imp: 0 });
+      g.n++; if (Object.keys(p.margens || {}).length) g.proprio++; if (p.canal === "importado") g.imp++;
+    });
+    const ls = Object.entries(grupos).filter(([, g]) => g.n > 1).sort((a, b) => (b[1].imp > 0) - (a[1].imp > 0) || a[0].localeCompare(b[0]));
+    $("#editor").innerHTML = `<h2>Como editar a margem de contribuição</h2>
+      <p><b>Por SKU:</b> clique no produto na lista à esquerda. <b>Por linha:</b> clique em "Editar a linha" abaixo (ou no nome da linha, na lista): você preenche as margens uma vez e grava em todos os SKUs da linha.</p>
+      ${pode() ? "" : '<p class="aviso"><b>Seu perfil não pode alterar margens.</b> Troque o perfil para <b>Diretoria</b> no alto à direita.</p>'}
+      <p class="exp">As margens padrão de cada tipo de cliente (valem para todos os SKUs sem margem própria) ficam em <a href="/parametros#s5">Parâmetros › Margens por tipo de cliente</a>.</p>
+      <div class="tab-rolagem"><table class="tab"><thead><tr><th>Linha de produto</th><th class="num">SKUs</th><th class="num">Com margem própria</th><th></th></tr></thead><tbody>
+      ${ls.map(([g, x]) => `<tr><td>${esc(g)}${x.imp ? ' <span class="chip">importado</span>' : ""}</td><td class="num">${x.n}</td><td class="num">${x.proprio}</td><td><button type="button" class="sec ed-linha" data-g="${esc(g)}">Editar a linha</button></td></tr>`).join("")}
+      </tbody></table></div>`;
+    document.querySelectorAll(".ed-linha").forEach((b) => b.addEventListener("click", () => abrirLinha(b.dataset.g)));
+  }
+  function abrirLinha(g) {
+    const p = PRODUTOS.find((x) => x.grupo === g && !x.obsoleto); if (!p) return;
+    abrir(p.codigo);
+    const gl = $("#gravarLinha"), n = PRODUTOS.filter((x) => x.grupo === g).length;
+    const aviso = document.createElement("p"); aviso.className = "aviso";
+    aviso.innerHTML = `<b>Editando a linha ${esc(g)} (${n} SKUs).</b> Preencha as margens na tabela abaixo (o preço mostrado é do SKU ${esc(p.codigo)}, como exemplo) e clique em <b>Salvar e aplicar a toda a linha</b>.`;
+    $("#editor").prepend(aviso);
+    if (gl) { gl.classList.add("prim"); gl.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
 
   // ---------- editor ----------
   const suf = (p) => (p.canal === "importado" ? "imp" : "nac");
@@ -190,5 +220,7 @@
     msg(`SKU ${d.produto.codigo} cadastrado.`, "ok");
   });
   lista(); bloqueio();
-  const prim = new URLSearchParams(location.search).get("sku"); if (prim) abrir(prim);
+  const qs = new URLSearchParams(location.search), prim = qs.get("sku");
+  if (prim) abrir(prim); else if (qs.get("linha")) abrirLinha(qs.get("linha")); else painelLinhas();
+  document.addEventListener("perfil", () => { if (!atual) painelLinhas(); });
 })();
