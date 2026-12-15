@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Clientes e CNPJ{% endblock %}
+{% block migalha %}Vendas › Clientes e CNPJ{% endblock %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div>
+    <h1>Clientes e CNPJ</h1>
+    <p class="sub">Cadastro das instituições da GoldMed · regime (Simples), órgão público com redutor, CEBAS · base: listagem de entidades do Fluxis</p>
+  </div>
+  <div class="ferr"><input id="autor" placeholder="Seu nome (obrigatório para salvar)"></div>
+</div>
+<div id="msg" class="msg oculto" role="status"></div>
+{% for a in alerta_cebas.alertas %}<div class="alerta"><span><b>Atualizar lista CEBAS:</b> {{ a }}</span><a class="sec botao" href="{{ links.cebas }}" target="_blank" rel="noopener">Abrir SISCEBAS ↗</a></div>{% endfor %}
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Busque o cliente</b> pelo CNPJ ou pelo nome, ou use os filtros da análise da base (órgãos públicos, possíveis CEBAS, Simples, sem tipo).</li>
+    <li><b>Confira nos sites oficiais</b> com os botões do cadastro: <b>Simples Nacional</b> (Receita), <b>CEBAS</b> (SISCEBAS) e comprovante do CNPJ. O botão "Buscar dados públicos" preenche razão social, UF, natureza jurídica e opção pelo Simples a partir dos dados abertos da Receita. Os dados abertos não dizem se o Simples optou pelo <b>regime regular de IBS/CBS</b>: confira no site da Receita (linhas "Regime Regular do IBS" e "Regime Regular da CBS") e, se aparecer "Optante", escolha "Simples com regime regular de IBS/CBS".</li>
+    <li><b>Marque as caixas</b> que mudam o preço: <b>órgão público com redutor de compras governamentais</b> (CBS ajustada, inclusive nos anexos), <b>CEBAS</b> (CBS zero nos produtos dos anexos) e <b>ICMS exonerado</b> (só MG). Escolha o <b>tipo de cliente</b>, que define a margem.</li>
+    <li><b>Salve com seu nome.</b> O histórico mostra quem conferiu e quando. A tabela de preços por CNPJ passa a usar o cadastro na hora.</li>
+  </ol>
+  <p>Pessoa física não é cadastrada: a tabela usa uma regra única por UF de destino. A análise inicial foi feita pelo nome, pelo ramo de atividade e pelos papéis do Fluxis: "provável" e "conferir" precisam da confirmação do vendedor.</p>
+</details>
+
+<section class="cards cli-est">
+  <button class="card est" data-f="">{{ est.total }}<span>CNPJs na base</span></button>
+  <button class="card est" data-f="compraram">{{ est.compraram_2026 }}<span>compraram em 2026</span></button>
+  <button class="card est" data-f="orgao">{{ est.orgao_provavel }}<span>órgãos públicos prováveis</span></button>
+  <button class="card est" data-f="conferir">{{ est.orgao_conferir }}<span>órgão? conferir natureza</span></button>
+  <button class="card est" data-f="cebas_ok">{{ est.cebas }}<span>CEBAS vigente (lista SISCEBAS)</span></button>
+  <button class="card est" data-f="cebas">{{ est.cebas_provavel }}<span>possíveis CEBAS a conferir</span></button>
+  <button class="card est" data-f="isento">{{ est.isento }}<span>órgãos estaduais MG · ICMS isento</span></button>
+  <button class="card est" data-f="simples">{{ est.simples + est.simples_provavel }}<span>Simples / MEI{% if est.simples_regular %} · {{ est.simples_regular }} no regime regular IBS/CBS{% endif %}</span></button>
+  <button class="card est" data-f="sem_tipo">{{ est.a_classificar }}<span>sem tipo de cliente</span></button>
+</section>
+
+<div class="sku-grade">
+  <section class="card sku-lista">
+    <input id="busca" placeholder="Buscar por CNPJ, nome ou cidade" autocomplete="off">
+    <p class="exp" id="filtroAtivo"></p>
+    <ul id="listaCli"></ul>
+    <p class="exp" id="totCli"></p>
+    <details class="novo-sku" id="listaCebas"><summary>Importar lista do CEBAS-Saúde (SISCEBAS)</summary>
+      <p class="exp">{% if alerta_cebas.ultima %}Última importação: <b>{{ alerta_cebas.ultima.em[:10].split('-')|reverse|join('/') }}</b> por {{ alerta_cebas.ultima.autor }} (lista de {{ alerta_cebas.ultima.resumo.data_da_lista }}). {% endif %}A consulta pública do SISCEBAS é gerada na hora e as decisões saem no Diário Oficial ao longo do mês; a maior parte das vigências vence em 31/12. <b>Atualize todo mês</b>: o sistema avisa aqui e no card Tarefas da tela inicial depois de 30 dias e quando o CEBAS de algum cliente estiver a 60 dias de vencer.</p>
+      <p class="exp">Arquivo "Lista Entidade Situação Atual" do SISCEBAS (Excel). O sistema cruza pelo CNPJ (e pela raiz do CNPJ, para filiais): quem tem CEBAS "SIM" fica marcado com CBS zero nos anexos; quem está na lista sem certificado vigente fica conferido, sem CEBAS. Para atualizar, importe a lista nova ou troque o arquivo dados/lista_cebas.xls do servidor.</p>
+      <label class="sec botao-arquivo">Importar lista do SISCEBAS<input type="file" id="arqCebas" accept=".xls,.xlsx,.csv"></label>
+    </details>
+    <details class="novo-sku" id="sefMg"><summary>Importar relação de órgãos do Estado de MG (SEF/MG)</summary>
+      <p class="exp">Isenção do ICMS para órgãos da administração estadual direta, autarquias e fundações públicas estaduais (Item 114, Parte 1, Anexo X do RICMS/MG). Baixe a relação oficial de CNPJs no <a href="{{ links.sef }}" target="_blank" rel="noopener">site da SEF/MG ↗</a> (Excel ou CSV) e importe aqui: os clientes de MG que estiverem na relação recebem a isenção, o redutor e o tipo Licitação. Empresas públicas e de economia mista ficam para conferir.</p>
+      <label class="sec botao-arquivo">Importar relação da SEF/MG<input type="file" id="arqSef" accept=".xlsx,.xls,.csv,.txt,.html"></label>
+    </details>
+    <details class="novo-sku" id="novoCli"><summary>+ Cadastrar novo CNPJ</summary>
+      <div class="cadforn-novo">
+        <label>CNPJ<input id="ncCnpj" placeholder="só números"></label>
+        <label class="largo">Razão social<input id="ncRazao"></label>
+        <label>UF<select id="ncUf">{% for u in P.ufs %}<option{% if u.uf=='MG' %} selected{% endif %}>{{ u.uf }}</option>{% endfor %}</select></label>
+        <label>Tipo de cliente<select id="ncTipo">{% for t in tipos %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select></label>
+        <label class="chk"><input type="checkbox" id="ncContrib"> Contribuinte do ICMS (tem IE)</label>
+        <button type="button" class="prim" id="ncSalvar">Cadastrar</button>
+      </div>
+    </details>
+  </section>
+  <section class="card sku-editor" id="editor"><p class="exp">Escolha um cliente na lista.</p></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>const CL = {{ {"links": links, "tipos": tipos, "ufs": P.ufs|map(attribute='uf')|list}|tojson }};</script>
+<script src="/static/clientes.js"></script>
+{% endblock %}

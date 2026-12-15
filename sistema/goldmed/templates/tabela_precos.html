@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Tabela de preços{% endblock %}
+{% block migalha %}Vendas › Tabela de preços{% endblock %}
+{% block conteudo %}
+<div class="pag-topo">
+  <div>
+    <h1>Tabela de preços · Lucro Real com CBS</h1>
+    <p class="sub">Preço sem CBS, CBS, total com CBS e média praticada em 2026 · por tipo de cliente, por CNPJ ou para pessoa física</p>
+  </div>
+  <div class="ferr"><button class="sec" id="baixar" type="button" title="Baixa a tabela que está na tela, com os filtros aplicados, para abrir no Excel">Baixar planilha (CSV)</button></div>
+</div>
+<div id="msg" class="msg oculto" role="status"></div>
+<details class="guia" id="guia" open>
+  <summary>Como usar esta tela</summary>
+  <ol>
+    <li><b>Escolha para quem é o preço.</b> <b>Por tipo de cliente</b>: escolha o tipo e a UF de destino. <b>Por CNPJ</b>: busque o cliente pelo CNPJ ou pelo nome; o sistema usa a UF, o tipo e as marcações do cadastro (órgão público com redutor, CEBAS, ICMS exonerado, Simples). <b>Pessoa física</b>: uma regra única, só pela UF de destino.</li>
+    <li><b>Leia a linha do produto:</b> preço sem CBS (é o preço da nota antes da CBS), alíquota e valor da CBS, <b>total com CBS</b>, o ICMS destacado e o DIFAL quando houver, o preço mínimo (limite do desconto) e a <b>média praticada em 2026</b> para o mesmo tipo de cliente (e, no modo CNPJ, a média do próprio cliente).</li>
+    <li><b>Cliente novo?</b> Use "Cadastrar novo CNPJ". Para conferir regime, órgão público e CEBAS, abra o cadastro em <a href="/clientes">Clientes e CNPJ</a>, onde ficam os botões de conferência nos sites oficiais.</li>
+  </ol>
+  <p>A média de 2026 vem das notas de venda do Fluxis (até 02/12/2026), no regime atual (Lucro Presumido, sem CBS). Serve de referência de mercado: não é o mesmo regime do preço novo.</p>
+</details>
+
+<section class="card tp-filtros">
+  <div class="tp-modo" role="tablist">
+    <button type="button" data-modo="tipo" class="on">Por tipo de cliente</button>
+    <button type="button" data-modo="cnpj">Por CNPJ</button>
+    <button type="button" data-modo="pf">Pessoa física</button>
+  </div>
+  <div class="tp-campos">
+    <label class="so-tipo">Tipo de cliente {{ m.info("Define a margem da tabela e a comissão. Revenda usa destinatário contribuinte (sem DIFAL); Licitação usa órgão público com redutor de compras governamentais.") }}
+      <select id="tpTipo">{% for t in tipos %}<option value="{{ t.id }}"{% if t.id=='hospital' %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></label>
+    <label class="so-tipo">Destinatário {{ m.info("Situação fiscal do comprador. Automático = a mais comum para o tipo de cliente.") }}
+      <select id="tpPerfil"><option value="">Automático pelo tipo</option>{% for p in P.perfis if p.id not in ('pf','pf_ie') %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
+    <label class="so-tipo so-pf">UF de destino<select id="tpUf">{% for u in ufs %}<option{% if u=='MG' %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+    <label class="so-cnpj largo">CNPJ ou nome do cliente {{ m.info("Digite parte do CNPJ (só números) ou do nome e escolha na lista.") }}
+      <input id="tpCnpj" list="tpListaCli" autocomplete="off" placeholder="ex.: 18.715.383 ou Santa Casa"><datalist id="tpListaCli"></datalist></label>
+    <label class="so-cnpj"><span>&nbsp;</span><button type="button" class="sec" id="tpNovoBtn">+ Cadastrar novo CNPJ</button></label>
+    <label>Vendedor {{ m.info("Perfil de comissão usado na tabela.") }}
+      <select id="tpVend">{% for v in P.comissoes.perfis %}<option value="{{ v.id }}"{% if v.id==P.comissoes.padrao_tabela %} selected{% endif %}>{{ v.nome }}</option>{% endfor %}</select></label>
+    <label>CAPAG {{ m.info("Só para licitação: capacidade de pagamento do órgão (A a D).") }}<select id="tpCapag">{% for c in P.capag %}<option>{{ c.c }}</option>{% endfor %}</select></label>
+  </div>
+  <details class="tp-novo" id="tpNovo"><summary>Cadastrar novo CNPJ</summary>
+    <div class="cadforn-novo">
+      <label>CNPJ<input id="ncCnpj" placeholder="só números"></label>
+      <label class="largo">Razão social<input id="ncRazao"></label>
+      <label>UF<select id="ncUf">{% for u in ufs %}<option{% if u=='MG' %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+      <label>Tipo de cliente<select id="ncTipo">{% for t in tipos %}<option value="{{ t.id }}">{{ t.nome }}</option>{% endfor %}</select></label>
+      <label class="chk"><input type="checkbox" id="ncContrib"> Contribuinte do ICMS (tem IE)</label>
+      <label>Seu nome<input id="ncAutor"></label>
+      <button type="button" class="prim" id="ncSalvar">Cadastrar</button>
+    </div>
+    <p class="exp">Depois de cadastrar, confira o regime (Simples), órgão público e CEBAS em <a href="/clientes">Clientes e CNPJ</a>.</p>
+  </details>
+  <div class="tp-campos tp-prod">
+    <label class="largo">Buscar produto<input id="tpBusca" placeholder="código, nome, ANVISA ou código Pharmaplast" autocomplete="off"></label>
+    <label>Canal<select id="tpCanal"><option value="">Todos</option><option value="importado">Importados</option><option value="nacional">Nacionais</option></select></label>
+    <label>Linha<select id="tpLinha"><option value="">Todas</option>{% for l in linhas %}<option>{{ l }}</option>{% endfor %}</select></label>
+    <label class="chk"><input type="checkbox" id="tpVendidos"> Só itens vendidos em 2026</label>
+  </div>
+</section>
+
+<section class="card" id="tpContexto"><p class="exp">Carregando…</p></section>
+<section class="card tp-tabela">
+  <div class="tab-rolagem"><table class="tab larga" id="tpTab"><thead><tr>
+    <th>SKU</th><th>Produto</th>
+    <th class="num">Preço sem CBS {{ m.info("Preço de tabela da nota, antes da CBS. Já inclui ICMS, DIFAL quando houver, comissão, frete e margem. Órgão estadual de MG com ICMS isento: aparece também o preço com ICMS e o desconto do ICMS de 18% (Item 114, Parte 1, Anexo X do RICMS/MG); o preço sem ICMS é o da linha.") }}</th>
+    <th class="num">CBS {{ m.info("Alíquota da CBS para este produto e este cliente (alíquota geral, redução dos anexos, zero para órgão público/CEBAS nos anexos, redutor de compras governamentais).") }}</th>
+    <th class="num">Valor CBS</th>
+    <th class="num">Total com CBS {{ m.info("Preço sem CBS + CBS (+ ST destacada, quando houver). É o total da nota por unidade.") }}</th>
+    <th class="num">ICMS / DIFAL {{ m.info("ICMS destacado na nota e, para consumidor final fora de MG, o DIFAL incluído no preço.") }}</th>
+    <th class="num">Preço mínimo {{ m.info("Preço com a margem mínima: o vendedor não pode dar desconto abaixo dele.") }}</th>
+    <th class="num">Média 2026 {{ m.info("Preço médio por unidade praticado em 2026 para o mesmo tipo de cliente (notas do Fluxis). Entre parênteses: diferença do preço novo sem CBS.") }}</th>
+    <th class="num so-cnpj-col">Custo efetivo p/ cliente {{ m.info("Quanto a compra custa para o cliente: quem é do Simples Nacional (IBS/CBS no DAS) não toma o crédito integral da CBS (custo = total com CBS); regime normal (Lucro Real ou Presumido) e Simples com regime regular de IBS/CBS creditam a CBS (custo = preço sem CBS). O preço da GoldMed é o mesmo.") }}</th>
+    <th class="num so-cnpj-col">Média do cliente {{ m.info("Preço médio que este CNPJ pagou em 2026 e a data da última compra.") }}</th>
+  </tr></thead><tbody id="tpCorpo"></tbody></table></div>
+  <p class="exp" id="tpTot"></p>
+  <div class="tp-pag"><button type="button" class="sec" id="tpMais">Mostrar mais</button></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>const TP = {{ {"links": links}|tojson }};</script>
+<script src="/static/tabela.js"></script>
+{% endblock %}
